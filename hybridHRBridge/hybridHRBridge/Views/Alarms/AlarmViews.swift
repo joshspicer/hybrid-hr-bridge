@@ -125,10 +125,19 @@ struct AlarmEditor: View {
                     Toggle("Also ring iPhone", isOn: Binding(
                         get: { model.settings.phoneBackupAlarms.contains(alarm.id) },
                         set: { on in Task { await setBackup(on) } }))
+                    if model.settings.phoneBackupAlarms.contains(alarm.id) {
+                        Picker("iPhone Rings", selection: Binding(
+                            get: { PhoneBackupAlarms.delay(of: alarm, in: model.settings.phoneBackupDelays) },
+                            set: { model.settings.phoneBackupDelays[alarm.id.uuidString] = $0 })) {
+                            ForEach(PhoneBackupAlarms.delayChoices, id: \.self) { m in
+                                Text(m == 0 ? "With the watch" : "\(m) minutes later").tag(m)
+                            }
+                        }
+                    }
                 } footer: {
                     Text(permissionDenied
                          ? "Allow alarms for Hybrid HR Bridge in Settings ▸ Apps to use iPhone backup alarms."
-                         : "A system alarm rings this iPhone at the same time, even in Silent mode or Focus.")
+                         : backupFooter)
                 }
             }
             Section {
@@ -141,6 +150,14 @@ struct AlarmEditor: View {
             }
         }
         .navigationTitle(alarm.timeText)
+    }
+
+    private var backupFooter: String {
+        let delay = PhoneBackupAlarms.delay(of: alarm, in: model.settings.phoneBackupDelays)
+        guard model.settings.phoneBackupAlarms.contains(alarm.id), delay > 0 else {
+            return "A system alarm rings this iPhone at the same time, even in Silent mode or Focus."
+        }
+        return "When the watch alarm goes off, your iPhone shows a countdown on the Lock Screen and rings at \(PhoneBackupAlarms.ringTime(alarm, delay: delay)), even in Silent mode or Focus. Tap I'm Up on the countdown to stop it for today."
     }
 
     private func setBackup(_ on: Bool) async {

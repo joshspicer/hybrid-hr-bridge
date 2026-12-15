@@ -24,6 +24,8 @@
 	</array>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Optional backup alarms ring this iPhone at the same time as your watch alarms.</string>
+	<key>NSSupportsLiveActivities</key>
+	<true/>
 	<key>NSUserActivityTypes</key>
 	<array>
 		<!-- Required by App Store Connect (ITMS-90894) for the Communication Notifications entitlement, which

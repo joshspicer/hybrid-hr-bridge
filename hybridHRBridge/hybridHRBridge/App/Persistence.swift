@@ -39,6 +39,9 @@ struct AppSettings: Codable, Equatable {
     var healthEnabled = false
     /// Alarms that also ring this iPhone via AlarmKit (iOS 26+), as a backup to the watch's vibration.
     var phoneBackupAlarms: Set<UUID> = []
+    /// Minutes the iPhone waits after the watch alarm before ringing, by alarm id (uuidString). Missing:
+    /// PhoneBackupAlarms.defaultDelay; 0 rings both at once.
+    var phoneBackupDelays: [String: Int] = [:]
     /// Installed apps as of the last connection, for Shortcuts pickers while disconnected.
     var knownApps: [String] = []
     var weatherEnabled = false

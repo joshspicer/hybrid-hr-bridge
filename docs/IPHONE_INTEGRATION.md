@@ -91,8 +91,39 @@ the watch. The phone fetches when the interval is up and also about 65 minutes a
   no key. Its `fltCat` is used; if missing, the category is computed from ceiling and visibility.
 - When: at the chosen interval while the app is open; on connect; in background app refresh (iOS decides, so
   it may be less often). The watch gets it only when something changed.
-- Staleness: the face marks a report older than 2 hours as OLD by itself, so it can't look current after the
-  phone stops updating it.
+- Staleness: the face shows "-" for a report more than 55 minutes old by itself, so it can't look current
+  after the phone stops updating it.
+
+### Second time zone and button actions
+
+The hour pill shows UTC ("14Z") or a zone chosen in Apps ▸ At a Glance ▸ Second Time Zone ("LON 18",
+`SecondZone.swift`). The phone sends `tz2`: the offset now, the time of its next DST change and the offset
+after it (`TimeZone.nextDaylightSavingTimeTransition`), so the face switches on time with the phone away.
+
+Watch ▸ Buttons offers two actions of the face besides apps: **Refresh Face** (the same as a wrist flick) and
+**Second Time Zone on Hands** (the hands show that zone's time for 6 seconds). They're the names
+`faceRefresh` and `faceZone` in `customWatchFace._.config.button_assignments`, which only the custom face
+receives (`ButtonLayout.faceActions`); the watch's own button setup never sees them, as it would skip them.
+
+### Calibrating text position
+
+`make calibrate` in `apps/ataglance` builds `build/ataGlanceCal.wapp`: pills whose text is moved −4…+5 px,
+each labelled with its shift. Install it with `hrtool install … --phone … --token …`, select it, and set
+`TEXT_DY` in `art/layouts.py` to the shift that looks centred. Then `make bundle`.
+
+## iPhone backup alarms
+
+An alarm can also ring the iPhone (Alarms ▸ an alarm ▸ Also ring iPhone), through AlarmKit
+(`Services/PhoneBackupAlarms.swift`). By default it escalates: when the watch alarm goes off, the iPhone shows
+a countdown Live Activity with an **I'm Up** button (`BackupAlarmWidget`), and rings with the system alarm
+when it ends, 5 minutes later (2, 10 or 15 also offered; or with the watch). I'm Up stops only today's
+ring; a repeating alarm stays scheduled. The watch doesn't report a dismissal (Gadgetbridge has no such
+event), so the countdown is how you say you're up.
+
+AlarmKit with a schedule and a pre-alert countdown starts the countdown at the scheduled time and rings
+when it ends (checked on the iOS 26.3 simulator), so the iPhone alarm is scheduled at the watch alarm's
+time with a pre-alert of the delay. The metadata type and the I'm Up intent live in `BackupAlarmShared`,
+built into both the app and the extension.
 
 ## Apple Health
 

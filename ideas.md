@@ -1,16 +1,11 @@
 
 
 ### Watch App Ideas
-- [ ] GMT hand on the eink watch face that shows a second timezone
+- [x] Second time zone: the At a Glance hour pill, and a button that shows it on the hands (6 seconds)
 
 
 ### Phone App Ideas
-- [ ] Escalating backup alarms (AlarmKit). Today `PhoneBackupAlarms` rings the iPhone at the same time as
-      the watch. Instead: the watch alarm goes off as scheduled, and AlarmKit queues an iPhone alarm for
-      N minutes later (configurable per alarm). If the watch alarm is dismissed in time, cancel the iPhone one.
-      Open questions to settle first:
-      - Does the watch report a dismissal or snooze over BLE? Check Gadgetbridge before assuming an event exists.
-      - If it doesn't, could the phone spot the dismissal on its next connection (for example from the
-        alarm file or the activity data)?
-      - iOS may not wake the app in time to cancel. If the cancel can't be guaranteed, the iPhone alarm still
-        rings, so it only fails "safe" (loud). Is that acceptable?
+- [x] Escalating backup alarms (AlarmKit): a countdown Live Activity from the watch alarm's time, and the
+      iPhone rings when it ends unless you tap I'm Up (docs/IPHONE_INTEGRATION.md).
+      - [ ] The watch doesn't report a dismissal (nothing in Gadgetbridge). Could the phone spot one on its next
+            connection (alarm file, activity data) and stop the countdown by itself?

@@ -33,8 +33,9 @@ final class AppModel {
             settings.save()
             if settings.alarms != oldValue.alarms { alarmsDidChange(from: oldValue.alarms) }
             watchSettingsDidChange(from: oldValue)
-            if settings.alarms != oldValue.alarms || settings.phoneBackupAlarms != oldValue.phoneBackupAlarms {
-                PhoneBackupAlarms.reconcile(settings.alarms, backups: settings.phoneBackupAlarms)
+            if settings.alarms != oldValue.alarms || settings.phoneBackupAlarms != oldValue.phoneBackupAlarms
+                || settings.phoneBackupDelays != oldValue.phoneBackupDelays {
+                PhoneBackupAlarms.reconcile(settings.alarms, backups: settings.phoneBackupAlarms, delays: settings.phoneBackupDelays)
             }
         }
     }
@@ -66,7 +67,8 @@ final class AppModel {
     var toast: Toast?
     var recentEvents: [String] = []
     /// An iPhone backup alarm ringing while the app is open (AlarmKit only shows its UI in the background).
-    struct RingingAlarm: Equatable, Identifiable { let id: UUID; let title: String }
+    /// The iPhone backup alarm the app is showing in front: ringing, or counting down (ringsAt set).
+    struct RingingAlarm: Equatable, Identifiable { let id: UUID; let title: String; var ringsAt: String? = nil }
     var ringingPhoneAlarm: RingingAlarm?
     var activityRevision = 0
 
