@@ -75,4 +75,13 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(new.contains("middle_hold"))
         XCTAssertTrue(new.contains("top_short_press_release"))
     }
+
+    /// Face actions (apps/ataglance open_assigned) go to the custom face only, never to the watch's setup.
+    func testFaceActionsReachOnlyTheFace() throws {
+        let master = [ButtonAssignment(event: "top_hold", appName: "weatherApp")]
+        let face = master + [ButtonAssignment(event: "bottom_hold", appName: "faceZone")]
+        let push = try XCTUnwrap((WatchJSON.buttons(master, face: face)["push"] as? [String: Any])?["set"] as? [String: Any])
+        XCTAssertEqual((push["master._.config.buttons"] as? [[String: String]])?.map { $0["name"] }, ["weatherApp"])
+        XCTAssertEqual((push["customWatchFace._.config.button_assignments"] as? [[String: String]])?.map { $0["name"] }, ["weatherApp", "faceZone"])
+    }
 }

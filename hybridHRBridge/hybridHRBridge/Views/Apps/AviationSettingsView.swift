@@ -43,7 +43,7 @@ struct AviationSettingsView: View {
                     .disabled(refreshing)
                 }
             } footer: {
-                Text("While this app is open it checks at this interval. In the background iOS decides when the app may run, usually every 30 minutes to a few hours. The watch marks a report older than 2 hours as OLD.")
+                Text("While this app is open it checks at this interval. In the background iOS decides when the app may run, usually every 30 minutes to a few hours. The watch shows \"-\" once a report is more than 55 minutes old (reports come hourly).")
             }
 
             if model.settings.aviation.enabled { report }

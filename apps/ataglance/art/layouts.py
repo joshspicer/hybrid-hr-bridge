@@ -3,6 +3,7 @@
 
     python3 art/layouts.py <variant> <layout dir>   face_0 … face_5 (face_N has N status icons)
     python3 art/layouts.py --frames                 art/frames.json, every frame for art/shapes.swift
+    python3 art/layouts.py --calibrate <layout dir>  the calibration face (art/calibrate.sh)
 
 Designs (VARIANTS), each built as its own watch app from the same app.js: pills at 12 o'clock for the
 date and UTC hour, then the flight category and best runway, joined in one pill or split in two; the next
@@ -24,6 +25,7 @@ HERE = os.path.dirname(__file__)
 VARIANTS = {"joined": ("ataGlance", "At a Glance"), "split": ("ataGlanceSplit", "At a Glance Split")}
 
 PILL_H, GAP, PPEM, PAD = 24, 6, 13, 9    # PAD: text to a pill's rounded end
+TEXT_DY = 0                              # moves all text down (px), from the calibration face
 ROW1, ROW2 = 32, 62                      # rows end at 56 and 86, clear of the hub
 DATE_W = 72                              # two equal pills, so their gap sits on the 12–6 line
 WX_W = 2 * DATE_W + GAP                  # the joined pill spans row 1
@@ -63,7 +65,8 @@ class Face:
     def image(self, name, left, top, w, h):
         self.add("image", image_name=name, draw_mode=1, **box(left, top, w, h))
 
-    def texts(self, left, top, w, h, keys, cross=1):
+    def texts(self, left, top, w, h, keys, cross=1, dy=None):
+        top += TEXT_DY if dy is None else dy
         c = self.add("container", direction=1, main_alignment=1, cross_alignment=cross, **box(left, top, w, h))
         for key, ppem in keys:
             self.add("text", parent_id=c, text="#" + key, ppem=ppem, ascent=ppem + 1, color=3, placement={"type": "relative"})
@@ -98,6 +101,23 @@ def face(icon_count, variant):
     return f.nodes
 
 
+# The calibration face: date-size pills in two columns, each with its text moved down by a labelled
+# number of pixels (text keys c0…c9 = "-2 WED" …). Pick the one that looks centred and set TEXT_DY to
+# it plus the current TEXT_DY. Rows skip the band the hands are parked in (both at 3 o'clock).
+CAL_ROWS, CAL_SHIFTS = (26, 56, 86, 136, 166), (-4, -3, -2, -1, 0, 1, 2, 3, 4, 5)
+
+
+def calibration():
+    f = Face()
+    k = 0
+    for top in CAL_ROWS:
+        for left in (120 - GAP // 2 - DATE_W, 120 + GAP // 2):
+            f.image(frame("pill", DATE_W, PILL_H), left, top, DATE_W, PILL_H)
+            f.texts(left, top, DATE_W, PILL_H, [("c%d" % k, PPEM)], dy=TEXT_DY + CAL_SHIFTS[k])
+            k += 1
+    return f.nodes
+
+
 def frames():
     """Every frame image: the date/UTC pill, the hideable frames and their blanks."""
     out = {frame("pill", DATE_W, PILL_H): ("pill", DATE_W, PILL_H)}
@@ -112,6 +132,9 @@ if __name__ == '__main__':
     if sys.argv[1:] == ["--frames"]:
         with open(os.path.join(HERE, 'frames.json'), 'w') as f:
             f.write(json.dumps(frames(), indent=1) + '\n')
+    elif sys.argv[1] == "--calibrate":
+        with open(os.path.join(sys.argv[2], 'face_0'), 'w') as f:
+            f.write(json.dumps(calibration(), separators=(',', ':')))
     else:
         variant, out = sys.argv[1], sys.argv[2]
         for n in range(6):

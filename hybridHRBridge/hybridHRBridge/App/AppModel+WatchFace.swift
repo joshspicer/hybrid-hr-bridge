@@ -6,7 +6,7 @@ import FossilKit
 /// The bundled "At a Glance" watchfaces (apps/ataglance). The face keeps time and moves to the next event
 /// on its own; this file sends what only the phone knows, under `customWatchFace._.config.*` (the
 /// namespace Gadgetbridge's face uses, which the calendar sync and button setup also target): icons,
-/// utc_offset (minutes), hour24 and wx (AppModel+Aviation). The full key list is at the top of app.js.
+/// utc_offset (minutes), hour24, wx (AppModel+Aviation) and tz2 (SecondZone). The full key list is at the top of app.js.
 /// To add an icon: draw it into the face (icon_images in app.js), then add a rule to `faceIcons()`.
 enum WatchFace {
     /// The designs, each its own watch app built from the same app.js (apps/ataglance, `make bundle`), so
@@ -62,6 +62,7 @@ extension AppModel {
             "customWatchFace._.config.utc_offset": TimeZone.current.secondsFromGMT() / 60,
             "customWatchFace._.config.hour24": !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a"),
             "customWatchFace._.config.wx": aviationWatchStatus(),
+            "customWatchFace._.config.tz2": SecondZone.status(settings.secondZone, custom: settings.secondZoneLabel),
         ]
         // Sorted JSON, so nested dictionaries compare the same every time.
         let key = (try? JSONSerialization.data(withJSONObject: status, options: [.sortedKeys])).map { String(decoding: $0, as: UTF8.self) } ?? ""

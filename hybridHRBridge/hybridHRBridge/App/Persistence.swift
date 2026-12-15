@@ -66,6 +66,10 @@ struct AppSettings: Codable, Equatable {
     var shortcutAppBuild = ""
     /// Build of each At a Glance design last installed by this app, by identifier (WatchFace.build(of:)).
     var faceBuilds: [String: String] = [:]
+    /// The At a Glance face's second time zone (a TimeZone identifier; "" = UTC) and an optional
+    /// three-letter label for it (SecondZone).
+    var secondZone = ""
+    var secondZoneLabel = ""
     /// The watchface this app last selected (the watch doesn't report it; changing it on the watch isn't seen).
     var selectedWatchface = ""
 

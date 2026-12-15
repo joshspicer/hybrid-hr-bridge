@@ -420,8 +420,8 @@
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Lets the music controls on your watch play, pause and skip in the Music app.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
 				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
-				INFOPLIST_KEY_NSFocusStatusUsageDescription = "Shows a moon on the At a Glance watchface while a Focus is on.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming events are sent to watchfaces that show your calendar.";
+				INFOPLIST_KEY_NSFocusStatusUsageDescription = "Shows a moon on the At a Glance watchface while a Focus is on.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Hybrid HR Bridge checks which activity it has already saved to Apple Health.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Steps, heart rate and workouts recorded by your watch are saved to Apple Health.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The optional developer server lets hrtool on your Mac install apps on your watch over Wi-Fi.";
@@ -477,8 +477,8 @@
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Lets the music controls on your watch play, pause and skip in the Music app.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
 				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
-				INFOPLIST_KEY_NSFocusStatusUsageDescription = "Shows a moon on the At a Glance watchface while a Focus is on.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming events are sent to watchfaces that show your calendar.";
+				INFOPLIST_KEY_NSFocusStatusUsageDescription = "Shows a moon on the At a Glance watchface while a Focus is on.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Hybrid HR Bridge checks which activity it has already saved to Apple Health.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Steps, heart rate and workouts recorded by your watch are saved to Apple Health.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The optional developer server lets hrtool on your Mac install apps on your watch over Wi-Fi.";

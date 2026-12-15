@@ -18,7 +18,12 @@
 //               so a newer phone app can't break an older face. The watch adds "no_phone" itself.
 //   wx          airport weather: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
 //               xw: "16R X5G7" (best runway and crosswind) }
-//   button_assignments  [{ button_evt: "bottom_short_press_release", name: "shortcut5App" }, …]
+//   tz2         second time zone for the hour pill: { label: "LON", offset: seconds east of UTC, until:
+//               unix seconds of its next offset change, next: the offset after it }, so the face stays right
+//               across a DST change without the phone. None, or label "Z": UTC ("14Z").
+//   button_assignments  [{ button_evt: "bottom_short_press_release", name: "shortcut5App" }, …]. Two names
+//               are actions of this face instead of apps: faceRefresh (as a wrist flick) and faceZone (the
+//               hands show the second time zone for a few seconds).
 //   start_app   open an app (kept from Gadgetbridge's face, so the iPhone app's "open on watch" works)
 return {
     node_name: '',
@@ -104,6 +109,21 @@ return {
         return space > 0 ? cut.substring(0, space) : cut
     },
     utc_hour: function () { return Math.floor(get_unix_time() / 3600) % 24 },
+    // The second zone's offset from UTC in seconds, switching by itself at its next DST change.
+    zone_offset: function () {
+        var z = this.config.tz2
+        if (!z || !z.label || z.label === 'Z') return 0
+        if (z.until && get_unix_time() >= z.until && z.next !== undefined) return Number(z.next) || 0
+        return Number(z.offset) || 0
+    },
+    zone_seconds: function () { return ((get_unix_time() + this.zone_offset()) % 86400 + 86400) % 86400 },
+    // "14Z" for UTC, else "LON 18".
+    zone_text: function () {
+        var z = this.config.tz2
+        var h = Math.floor(this.zone_seconds() / 3600)
+        if (!z || !z.label || z.label === 'Z') return localization_snprintf('%02dZ', h)
+        return String(z.label).substring(0, 3) + ' ' + localization_snprintf('%02d', h)
+    },
     icons: function () {
         var out = []
         var names = this.config.icons || []
@@ -132,7 +152,9 @@ return {
     // Wakes at the next UTC hour, local midnight, event start, countdown step or report expiry.
     schedule_tick: function () {
         var now = get_unix_time()
-        var wait = Math.min(3600 - now % 3600, 86400 - ((now + this.offset_seconds()) % 86400 + 86400) % 86400)
+        var wait = Math.min(3600 - this.zone_seconds() % 3600, 86400 - ((now + this.offset_seconds()) % 86400 + 86400) % 86400)
+        var z = this.config.tz2
+        if (z && z.until > now) wait = Math.min(wait, z.until - now)
         var e = this.next_event()
         if (e) wait = Math.min(wait, e.start - now, this.countdown_change(e.start - now))
         var stale = this.wx_stale_at()
@@ -148,7 +170,7 @@ return {
         var info = {
             json_file: 'face_' + icons.length,
             date: this.date_text(),
-            utc: localization_snprintf('%02dZ', this.utc_hour()),
+            utc: this.zone_text(),
             cat: wx.note ? ' ' : wx.cat, // joined pill
             xw: wx.note ? ' ' : wx.xw,
             wx_mid: wx.note || ' ',
@@ -186,13 +208,28 @@ return {
             req_data(this.node_name, '"type": "face_refresh"', 30000, true)
         }
     },
+    // The hands show the second time zone for 6 seconds (a hybrid's hands are its only analog display),
+    // then go back to local time on the 'hands' timer, as after a flick.
+    show_zone: function (response) {
+        var t = this.zone_seconds()
+        var h = Math.floor(t / 3600), m = Math.floor(t / 60) % 60
+        disable_time_telling()
+        this.spin_until = get_unix_time() + 7
+        response.move_hands((h % 12) * 30 + m / 2, m * 6, false)
+        stop_timer(this.node_name, 'hands')
+        start_timer(this.node_name, 'hands', 6000)
+    },
     // With a custom face showing, the watch hands button presses to the face, which opens the assigned
-    // app itself (Gadgetbridge's open-source face does the same with button_assignments).
+    // app itself (Gadgetbridge's open-source face does the same with button_assignments), or runs one of
+    // its own actions.
     open_assigned: function (event, response) {
         var list = this.config.button_assignments || []
         for (var i = 0; i < list.length; i++) {
             if (list[i] && list[i].button_evt === event.type) {
-                response.open_app(list[i].name)
+                var name = list[i].name
+                if (name === 'faceRefresh') this.refresh(response)
+                else if (name === 'faceZone') this.show_zone(response)
+                else response.open_app(name)
                 return true
             }
         }
@@ -251,7 +288,8 @@ return {
                 if (event.type === 'flick_away') {
                     self.refresh(response)
                 } else if (event.type === 'timer_expired' && is_this_timer_expired(event, self.node_name, 'hands')) {
-                    self.tell_time(response) // the flick's spin is over: back to the time
+                    self.spin_until = 0
+                    self.tell_time(response) // the spin or zone is over: back to local time
                 } else if (event.type === 'time_telling_update') {
                     if (!self.spinning()) self.tell_time(response) // every 20 s; no redraw
                 } else if (event.type === 'timer_expired' && is_this_timer_expired(event, self.node_name, 'tick')) {

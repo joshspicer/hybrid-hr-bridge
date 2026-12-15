@@ -169,7 +169,7 @@ private struct AtAGlanceSection: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text("At a Glance").font(.headline)
-                Text("The date, the hour in UTC, airport weather and your next calendar event, with status icons underneath. Redraws only when something changes, to save battery. Flick your wrist to refresh it.")
+                Text("The date, the hour in UTC (or another time zone), airport weather and your next calendar event, with status icons underneath. Redraws only when something changes, to save battery. Flick your wrist to refresh it; a button can refresh it too, or point the hands to the second time zone (Watch ▸ Buttons).")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             ForEach(WatchFace.iconRules, id: \.name) { rule in
@@ -183,6 +183,11 @@ private struct AtAGlanceSection: View {
                         Text(model.settings.aviation.enabled ? model.settings.aviation.airport : "Off")
                     }
                 } label: { Label("Airport Weather", systemImage: "airplane") }
+            }
+            NavigationLink { SecondZoneView() } label: {
+                LabeledContent {
+                    Text(SecondZone.city(model.settings.secondZone))
+                } label: { Label("Second Time Zone", systemImage: "globe") }
             }
             // Each design is its own watch app, so switching is just selecting another face.
             ForEach(WatchFace.designs, id: \.name) { design in

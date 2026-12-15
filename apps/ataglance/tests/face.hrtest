@@ -83,3 +83,27 @@ expect image blank150x24
 config button_assignments=[{"button_evt":"bottom_short_press_release","name":"shortcut5App"}]
 press bottom
 expect opened shortcut5App
+# Face actions on buttons: faceRefresh works like a flick; faceZone shows the second zone on the hands.
+config button_assignments=[{"button_evt":"top_hold","name":"faceRefresh"},{"button_evt":"bottom_hold","name":"faceZone"}]
+wait 2m
+hold top
+expect request face_refresh
+# A second time zone: London in winter (UTC+0), changing to summer time (UTC+1) at 10:30 UTC.
+# It's 09:59 UTC now.
+config tz2={"label":"LON","offset":0,"until":1797417000,"next":3600}
+expect text "LON 09"
+# The hands show 9:59 London time for 6 seconds, then local time again.
+hold bottom
+expect hands 299.5 354
+wait 2m
+expect text "LON 10"
+wait 30m
+expect text "LON 11"
+# Tokyo (UTC+9) with no change: 10:31 UTC is 19:31 there; the hands point to 7:31.
+config tz2={"label":"TYO","offset":32400}
+expect text "TYO 19"
+hold bottom
+expect hands 225.5 187
+# UTC again.
+config tz2={"label":"Z","offset":0}
+expect text "10Z"

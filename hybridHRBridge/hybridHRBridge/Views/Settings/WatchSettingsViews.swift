@@ -24,6 +24,8 @@ struct ButtonSettings: View {
             Section {
                 Text("Choose **Run a Shortcut** for a button, then type the shortcut's name exactly as it appears in the Shortcuts app. With this app open, the shortcut runs right away. Otherwise your iPhone shows a notification: tap it to run the shortcut.")
                     .font(.footnote).foregroundStyle(.secondary)
+                Text("**Refresh Face** and **Second Time Zone on Hands** work while the At a Glance face is showing: the first redraws it and fetches fresh data (like flicking your wrist), the second points the hands to the second time zone for 6 seconds.")
+                    .font(.footnote).foregroundStyle(.secondary)
             } header: {
                 Text("Shortcuts")
             }
@@ -61,6 +63,9 @@ struct ButtonSettings: View {
     private func picker(_ title: String, _ value: Binding<String>, slot: Int) -> some View {
         Picker(title, selection: value) {
             Label("Run a Shortcut", systemImage: "square.2.layers.3d").tag(ShortcutButtons.appName(slot))
+            // Actions of the At a Glance face (FossilKit ButtonLayout.faceActions); other faces ignore them.
+            Label("Refresh Face", systemImage: "arrow.clockwise").tag("faceRefresh")
+            Label("Second Time Zone on Hands", systemImage: "globe").tag("faceZone")
             Divider()
             ForEach(choices, id: \.self) { name in
                 let missing = !model.apps.isEmpty && !model.apps.contains { $0.name == name }
