@@ -155,4 +155,16 @@ final class EmulatorTests: XCTestCase {
         XCTAssertTrue(findings.contains { $0.contains("arrow") }, "\(findings)")
         XCTAssertTrue(findings.contains { $0.contains("“missing”") }, "\(findings)")
     }
+
+    /// Both left a real watch with no face on 2026-12-14 while the emulator drew them fine.
+    func testLinterFindsHardwareOnlyFailures() throws {
+        try "return { handler: function (e) { var s = String(e).replace(/[\"]/g, ''); var n = 120 / 60 / 2 } }"
+            .write(to: dir.appendingPathComponent("app.js"), atomically: true, encoding: .utf8)
+        try #"[{"id":0,"type":"container"},{"id":40,"type":"text","parent_id":0,"color":3}]"#
+            .write(to: dir.appendingPathComponent("build/files/layout/high"), atomically: true, encoding: .utf8)
+        let findings = AppLinter.check(try AppProject(directory: dir)).filter { $0.level == .error }.map(\.message)
+        XCTAssertTrue(findings.contains { $0.contains("regular expression") }, "\(findings)")
+        XCTAssertTrue(findings.contains { $0.contains("“high”: node id 40") }, "\(findings)")
+        XCTAssertEqual(findings.filter { $0.contains("regular expression") }.count, 1, "division isn't a regex")
+    }
 }

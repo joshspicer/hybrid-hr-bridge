@@ -19,7 +19,7 @@ PROJECT
   hrtool inspect <file.wapp>                                         show contents
 
 IMAGES
-  hrtool icon <in.png> <out> [--size 24] [--invert]                  PNG → RLE icon
+  hrtool icon <in.png> <out> [--size 24 | 28x20] [--invert]         PNG → RLE icon
   hrtool background <in.png> <out>                                   PNG → 240×240 raw background
   hrtool preview <icon-or-wapp> [--name !icon_lg] -o out.png         render an RLE icon to PNG
 

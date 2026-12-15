@@ -221,8 +221,16 @@ public extension HybridHRWatch {
     }
 
     /// onSendWeather, or onSendChanceOfRain / onSendUVIndex when the watch asked for that part.
+    /// The weather app's locations go only to a watch that has weatherApp installed: without it the watch
+    /// rejects them with VERIFICATION_FAIL (seen on every connect, fw VA0.0.3.0r.v21), like a push to a
+    /// missing widget (docs/PROTOCOL_SPECIFICATION.md §10).
     func sendWeather(_ report: WeatherReport, _ part: WeatherReport.Part = .conditions) async throws {
-        for message in report.messages(part) { try await sendJSON(message) }
+        let hasWeatherApp = installedApps.contains { $0.name == "weatherApp" }
+        for message in report.messages(part) {
+            let forApp = ((message["res"] as? [String: Any])?["set"] as? [String: Any])?["weatherApp._.config.locations"] != nil
+            if forApp && !hasWeatherApp && !installedApps.isEmpty { continue }
+            try await sendJSON(message)
+        }
     }
 
     /// onSendCalendar

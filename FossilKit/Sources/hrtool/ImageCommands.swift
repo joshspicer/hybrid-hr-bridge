@@ -9,13 +9,16 @@ enum ImageCommands {
     static func convert(_ args: Args, background: Bool) throws {
         guard args.positional.count == 2 else { throw CLIError("usage: hrtool \(background ? "background" : "icon") <in.png> <out>") }
         let cg = try loadImage(url(args.positional[0]))
-        let size = background ? 240 : Int(args.options["--size"] ?? "") ?? min(cg.width, 240)
-        guard let gray = GrayImage(cgImage: cg, width: size, height: size, invert: args.flags.contains("--invert")) else {
+        // --size 24 (square) or --size 28x20 (the RLE header carries width and height separately).
+        let dims = (args.options["--size"] ?? "").split(separator: "x").compactMap { Int($0) }
+        let width = background ? 240 : dims.first ?? min(cg.width, 240)
+        let height = background ? 240 : dims.count > 1 ? dims[1] : width
+        guard let gray = GrayImage(cgImage: cg, width: width, height: height, invert: args.flags.contains("--invert")) else {
             throw CLIError("could not render image")
         }
         let out = background ? gray.rawImage() : gray.rleImage()
         try out.write(to: url(args.positional[1]))
-        print("wrote \(args.positional[1]): \(size)×\(size) \(background ? "raw 2bpp background" : "RLE icon"), \(out.count) bytes")
+        print("wrote \(args.positional[1]): \(width)×\(height) \(background ? "raw 2bpp background" : "RLE icon"), \(out.count) bytes")
     }
 
     /// Renders an RLE icon (a file, or a named icon inside a .wapp) to PNG for a quick look.

@@ -41,6 +41,11 @@ public enum AppLinter {
                 error("app.js:\(line) uses \(name) — the watch runs ES5 (JerryScript 2.1)")
             }
         }
+        // A regex literal compiled and ran in the emulator but the watch wouldn't start the app at all
+        // (fell back to the default face, 2026-12-14): its JerryScript appears to be built without RegExp.
+        if let line = firstLine(matching: #"(^|[=(,:!&|?{};]|return)\s*/[^/*\s][^/\n]*/[gimuy]*\s*[,);.]"#, in: p.source) { // not stripComments: a quote inside the regex derails it
+            error("app.js line \(line): regular expression — the watch wouldn't start an app containing one. Use split/indexOf instead")
+        }
         if p.source.contains("console.log") { warn("app.js uses console.log, which the watch doesn't have; use req_data (see the template's log())") }
         if !p.source.contains("handler") { error("app.js has no handler — the firmware delivers every event to app.handler(event, response)") }
 
@@ -63,6 +68,13 @@ public enum AppLinter {
             }
             let ids = Set(nodes.compactMap { ($0["id"] as? NSNumber)?.intValue })
             if ids.count != nodes.count { error("layout “\(name)”: every node needs a unique numeric id") }
+            // On hardware (fw VA0.0.3.0r.v21, 2026-12-14) layouts using ids 39 and up drew nothing at all, and the
+            // same layouts numbered 0…n-1 drew fine. Ids up to 38, with gaps, also worked; contiguous is safest.
+            if let top = ids.max(), top >= 39 {
+                error("layout “\(name)”: node id \(top) — the watch drew nothing for layouts with ids of 39 or more. Number nodes 0, 1, 2…")
+            } else if let top = ids.max(), top >= nodes.count {
+                info("layout “\(name)”: ids aren't 0…\(nodes.count - 1); that's worked, but contiguous ids are what's proven")
+            }
             for n in nodes {
                 if let pid = (n["parent_id"] as? NSNumber)?.intValue, !ids.contains(pid) {
                     error("layout “\(name)”: node \(n["id"] ?? "?") has parent_id \(pid), which doesn't exist")
@@ -72,6 +84,13 @@ public enum AppLinter {
                 // edge. Gadgetbridge's apps (fossil-hr-gbapps) never size text; they use relative placement.
                 if n["type"] as? String == "text", (n["placement"] as? [String: Any])?["type"] as? String != "relative" {
                     warn("layout “\(name)”: text node \(n["id"] ?? "?") is placed absolutely; on the watch that drew off-screen. Put it in a container (cross_alignment 1 centers) with \"placement\": {\"type\": \"relative\"} and no dimension")
+                }
+                // On a real watch (fw VA0.0.3.0r.v21, black face) a text node without a color didn't show at
+                // all and one with color 2 was barely visible; color 3 is white. text_page defaults to white.
+                if n["type"] as? String == "text" {
+                    let c = (n["color"] as? NSNumber)?.intValue
+                    if c == nil { warn("layout “\(name)”: text node \(n["id"] ?? "?") has no color; on the watch that's black, invisible on a dark face. Use \"color\": 3 for white") }
+                    else if c == 2 { warn("layout “\(name)”: text node \(n["id"] ?? "?") uses color 2, which was barely visible on a real watch. Use 3 unless you want it faint") }
                 }
                 for key in ["header_icon", "title_icon", "image_name"] {
                     if let img = n[key] as? String, !img.isEmpty, !img.hasPrefix("#") { images.insert(img) }

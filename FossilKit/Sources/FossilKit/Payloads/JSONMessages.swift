@@ -27,9 +27,12 @@ public enum WatchJSON {
         push(["customWatchFace._.config.start_app": name])
     }
 
-    /// ButtonConfigurationPutRequest
+    /// ButtonConfigurationPutRequest. The firmware's own faces act on `master._.config.buttons`; a custom
+    /// watchface gets the presses itself and opens apps from its `button_assignments` config
+    /// (Gadgetbridge's fossil-hr-watchface, open_source_watchface.js handle_physical_event), so both are set.
     public static func buttons(_ assignments: [ButtonAssignment]) -> [String: Any] {
-        push(["master._.config.buttons": assignments.map { ["button_evt": $0.event, "name": $0.appName] }])
+        let list = assignments.map { ["button_evt": $0.event, "name": $0.appName] }
+        return push(["master._.config.buttons": list, "customWatchFace._.config.button_assignments": list])
     }
 
     /// ConfirmAppStatusRequest — the watch asks for `master._.config.app_status` after app changes.

@@ -48,6 +48,8 @@ public final class SimulatedWatch: WatchTransport, @unchecked Sendable {
     // MARK: Watch-initiated events (to exercise the phone's event handling)
 
     public func pressButton(_ button: Int) async { await engine.pressButton(button) }
+    /// Makes the next `count` uploads arrive corrupted (CRC mismatch), as a real watch sometimes does.
+    public func corruptNextUploads(_ count: Int) async { await engine.corruptNextUploads(count) }
     public func musicControl(_ command: MusicWatchCommand) async { await engine.emitEvent([0x01, 0x05, 0x00, command.rawValue]) }
     public func dismissNotification(id: UInt32) async {
         var w = ByteWriter(); w.bytes([0x01, 0x04, 0x00]); w.u32(id); w.u8(0x02)

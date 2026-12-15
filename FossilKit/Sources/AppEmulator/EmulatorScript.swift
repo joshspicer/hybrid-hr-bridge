@@ -10,7 +10,7 @@ import Foundation
 ///     expect text "Counter 1"  expect no-text "Error"
 ///     expect request log       expect no-request
 ///     expect hands 270 90      expect value count=1
-///     expect open | closed     snapshot name.png
+///     expect open | closed     expect opened <app>     snapshot name.png
 ///     @start 2026-12-14 07:00  (virtual start time, local; append Z for UTC)
 public enum EmulatorStep: Equatable {
     case open, close
@@ -26,6 +26,7 @@ public enum EmulatorStep: Equatable {
     case expectHands(Double, Double)
     case expectValue(path: String, json: String)
     case expectOpen(Bool)
+    case expectOpened(String)
     case snapshot(String)
 
     public static func parse(_ line: String) throws -> EmulatorStep? {
@@ -68,6 +69,7 @@ public enum EmulatorStep: Equatable {
                 return .expectHands(h, m)
             case "open": return .expectOpen(true)
             case "closed": return .expectOpen(false)
+            case "opened": return .expectOpened(try arg(1))
             case "value":
                 let p = try arg(1).split(separator: "=", maxSplits: 1)
                 guard p.count == 2 else { throw EmulatorError("“\(trimmed)”: use expect value path=json") }
@@ -198,6 +200,10 @@ public extension AppEmulator {
                 if a != e { failures.append("expected \(path) = \(e), it's \(a)") }
             case .expectOpen(let open):
                 if isOpen != open { failures.append("expected the app to be \(open ? "open" : "closed")") }
+            case .expectOpened(let name):
+                if !openedApps.contains(name) {
+                    failures.append("expected the app to open \(name); it opened \(openedApps.isEmpty ? "nothing" : openedApps.joined(separator: ", "))")
+                }
             }
         }
         failures += errors.dropFirst(errorMark).map { "JavaScript error: \($0.text)" }

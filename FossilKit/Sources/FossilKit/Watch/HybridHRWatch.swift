@@ -241,7 +241,36 @@ public actor HybridHRWatch {
         guard authenticated else { throw FossilError.notAuthenticated }
     }
 
+    /// Uploads a file, retrying once, more slowly, if the watch says it arrived damaged. On hardware a
+    /// 21 KB upload sometimes ends in a CRC mismatch, and the next write right after it in MISS_PACKET;
+    /// the watch keeps nothing from a failed upload, so sending the whole file again is safe.
     func put(_ handle: WatchFileHandle, _ payload: Data, mode: FilePutRequest.Mode = .wrapped, progress: ((Int, Int) -> Void)? = nil) async throws {
+        do {
+            try await putOnce(handle, payload, mode: mode, progress: progress)
+        } catch let error where Self.isDamagedUpload(error) {
+            FossilLog.warning("FileTransfer", "\(handle) upload failed (\(error.localizedDescription)); sending it again, slower")
+            try? await session.perform(FileCloseRequest(handle)) // the watch leaves a failed upload open
+            try? await Task.sleep(nanoseconds: 2_000_000_000) // seen right after connecting, while the watch is busy
+            let gap = await session.fileDataGap
+            await session.setFileDataGap(gap * 2)
+            do { try await putOnce(handle, payload, mode: mode, progress: progress) } catch {
+                await session.setFileDataGap(gap)
+                if Self.isDamagedUpload(error) { try? await session.perform(FileCloseRequest(handle)) }
+                throw error
+            }
+            await session.setFileDataGap(gap)
+        }
+    }
+
+    static func isDamagedUpload(_ error: Error) -> Bool {
+        switch error {
+        case FossilError.crcMismatch: true
+        case FossilError.watchStatus(_, ResultCode.missPacket.rawValue): true
+        default: false
+        }
+    }
+
+    private func putOnce(_ handle: WatchFileHandle, _ payload: Data, mode: FilePutRequest.Mode, progress: ((Int, Int) -> Void)?) async throws {
         let req = FilePutRequest(handle: handle, data: payload, mode: mode)
         req.onProgress = progress
         if mode == .encrypted {
