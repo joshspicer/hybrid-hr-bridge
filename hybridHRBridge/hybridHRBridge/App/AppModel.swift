@@ -66,10 +66,11 @@ final class AppModel {
     var uploadProgress: Double?
     var toast: Toast?
     var recentEvents: [String] = []
-    /// An iPhone backup alarm ringing while the app is open (AlarmKit only shows its UI in the background).
     /// The iPhone backup alarm the app is showing in front: ringing, or counting down (ringsAt set).
     struct RingingAlarm: Equatable, Identifiable { let id: UUID; let title: String; var ringsAt: String? = nil }
     var ringingPhoneAlarm: RingingAlarm?
+    /// Notifications this app put on the watch this session (sendTestNotification, sendNotification), to clear them.
+    var sentNotificationIDs: [UInt32] = []
     var activityRevision = 0
 
     let activity = ActivityStore()

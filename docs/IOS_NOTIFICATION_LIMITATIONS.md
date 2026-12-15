@@ -1,6 +1,19 @@
 # iOS Notification Architecture for Fossil Hybrid HR
 
-## ⚠️ Current Status: Notifications Not Working (Reason Unknown)
+## Update (2026-12-15): a likely cause, to confirm on hardware
+
+- **ANCS is the watch's job.** The watch reads ANCS from the iPhone, so it never had to *expose* an ANCS
+  service. "Watch doesn't expose ANCS service" (below) is not evidence against it.
+- **Fossil's own iOS app delivered notifications.** It asked for them to show on the Lock Screen, which is
+  what ANCS shares ([Fossil Hybrid FAQ](https://support.fossilgroup.com/s/article/Hybrid-FAQ-1624595813884)).
+- **The watch keeps an allow list.** Fossil's app let you pick which apps notify (at first up to 13,
+  [Android Police](https://www.androidpolice.com/2019/12/19/fossil-just-fixed-the-biggest-problem-with-its-hybrid-hr-smartwatch/)).
+  Our filters (0x0C00) held only "generic" and "call".
+
+Settings ▸ Notifications ▸ Apps now puts the chosen apps' bundle IDs on that list (`NotificationApps.swift`),
+keyed by CRC32 as Gadgetbridge keys package names. If notifications appear after that, this page can go.
+
+## ⚠️ Earlier status: Notifications Not Working (Reason Unknown)
 
 After extensive testing, we were unable to get notifications to display on the watch. We don't know why. This document describes what we tried and what we observed. See [NOTIFICATION_RESEARCH.md](NOTIFICATION_RESEARCH.md) for detailed protocol research.
 

@@ -55,7 +55,7 @@ struct ButtonSettings: View {
 
     private var choices: [String] {
         var names = model.apps.filter { !$0.isWatchface && ShortcutButtons.slot(of: $0.name) == nil }.map(\.name)
-        for stock in ["weatherApp", "commuteApp", "launcherApp", "musicApp", "stopwatchApp", "timerApp", "wellnessApp", "ringPhoneApp"]
+        for stock in ["launcherApp", "notificationsPanelApp", "weatherApp", "commuteApp", "musicApp", "stopwatchApp", "timerApp", "wellnessApp", "ringPhoneApp"]
             where !names.contains(stock) { names.append(stock) }
         return names
     }
@@ -121,10 +121,13 @@ struct NotificationSettings: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Get iPhone notifications on your watch", systemImage: "bell.and.waves.left.and.right.fill")
                         .font(.headline)
-                    Text("Open the iPhone **Settings** app ▸ **Bluetooth** ▸ ⓘ next to your watch, and turn on **Share System Notifications**. The watch then gets notifications straight from iOS, even when this app isn't open.")
+                    Text("1. Open the iPhone **Settings** app ▸ **Bluetooth** ▸ ⓘ next to your watch, and turn on **Share System Notifications**.\n2. Choose the apps below.\n3. In iPhone Settings ▸ Notifications, those apps need to show on the Lock Screen.\n\nThe watch then gets notifications straight from iOS, even when this app isn't open.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
+                NavigationLink { NotificationAppsView() } label: {
+                    SettingLabel("Apps", icon: "app.badge.fill", color: .red, value: "\(model.settings.watch.notificationApps.count)")
+                }
             }
             Section {
                 NavigationLink { QuickReplySettings() } label: {
@@ -134,6 +137,10 @@ struct NotificationSettings: View {
             Section {
                 Button("Send a Test Notification") { Task { await model.sendTestNotification() } }
                     .disabled(!model.isConnected)
+                Button("Clear Test Notifications from Watch") { Task { await model.clearSentNotifications() } }
+                    .disabled(!model.isConnected || model.sentNotificationIDs.isEmpty)
+            } footer: {
+                Text("To read and clear notifications on the watch itself, set a button to **Notifications** in Watch ▸ Buttons.")
             }
         }
         .navigationTitle("Notifications")
