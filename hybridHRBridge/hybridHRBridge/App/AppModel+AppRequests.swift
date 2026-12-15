@@ -16,6 +16,10 @@ extension AppModel {
             let lines = glanceLines()
             log.info("AppRequest", "glanceApp asked for data → \(lines.count) line(s)")
             await reply(req, ["glanceApp._.config.lines": lines])
+        case "face_refresh":
+            // A wrist flick on At a Glance. The reply closes the watch's request; the data follows as pushes.
+            await reply(req, [:])
+            await refreshFaceData(reason: "wrist flick")
         case "shortcut_run":
             await runButtonShortcut(app: json["app"] as? String ?? "", request: req)
         case "log":

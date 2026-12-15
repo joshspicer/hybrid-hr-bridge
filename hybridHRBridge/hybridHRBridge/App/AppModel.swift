@@ -49,6 +49,13 @@ final class AppModel {
     /// Whether the watch should stream heart rate now (see updateLiveHeartRate).
     var liveHeartRateWanted = false
     var heartRateOnScreen = false
+    /// The user asked for a live reading (tap on the dashboard); ends by itself (AppModel+Lifecycle).
+    var liveHeartRateRequested = false
+    @ObservationIgnored var liveHeartRateStop: Task<Void, Never>?
+    @ObservationIgnored var zeroHeartRates = 0
+    /// The last airport weather fetch's error, for the settings screen (AppModel+Aviation).
+    var aviationError: String?
+    @ObservationIgnored var aviationPolling: Task<Void, Never>?
     var appActive = false
     var lastActivitySync: Date? = UserDefaults.standard.object(forKey: "lastActivitySync") as? Date {
         didSet { UserDefaults.standard.set(lastActivitySync, forKey: "lastActivitySync") }
@@ -290,6 +297,9 @@ final class AppModel {
         if !settings.pendingWatchSettings.isEmpty { await syncWatchSettings() }
         if settings.fetchActivityOnConnect { await fetchActivity(quiet: true) }
         if settings.weatherEnabled { await sendWeather(quiet: true) }
+        await updateFaceIfOutdated() // before the calendar, which the reinstalled face needs again
+        await updateShortcutAppsIfOutdated()
+        if faceInstalled { await refreshAviationWeather() } // sends the face status too (if due)
         if settings.calendarEnabled { await services.calendar.push(quiet: true) }
         await updateWatchFace()
         if apps.contains(where: { $0.name == "commuteApp" }), !settings.commuteDestinations.isEmpty {
@@ -301,7 +311,7 @@ final class AppModel {
 
     private func handle(_ event: WatchEvent) async {
         switch event {
-        case .heartRate(let bpm): heartRate = bpm > 0 ? bpm : nil // 0 = not on a wrist
+        case .heartRate(let bpm): heartRateReading(bpm)
         case .battery(let pct): battery = pct
         case .heartbeat: break
         case .music(let cmd): services.music.handle(cmd)

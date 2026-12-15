@@ -80,6 +80,17 @@ final class DevServer: ModelLinked {
         }
     }
 
+    /// After the app comes back to the front. A suspended app's listening socket can be dead without
+    /// the listener ever reporting it (2026-12-14: nothing answered on the port after a trip to the
+    /// background), so bind afresh rather than trust the old one.
+    func restart() {
+        guard listener != nil || wantedPort != nil else { return }
+        let port = wantedPort ?? self.port
+        stop()
+        wantedPort = port
+        bind(port: port, attempt: 1) // EADDRINUSE while the old socket closes is retried above
+    }
+
     func stop() {
         wantedPort = nil
         listener?.cancel()
@@ -173,6 +184,12 @@ final class DevServer: ModelLinked {
             case ("POST", "/face"):
                 await model.useAtAGlanceFace() // install if needed, make it the watchface, send its data
                 return .text(200, model.faceInstalled ? "At a Glance is the watchface; icons \(model.faceIcons())\n" : "not installed\n")
+            case ("POST", "/aviation"):
+                // ?airport=KSEA&every=30&on=0|1 change settings; then fetches now and updates the face.
+                if let id = req.query["airport"] { model.settings.aviation.airport = AviationWeather.normalized(id) ?? id }
+                if let m = req.query["every"].flatMap(Int.init) { model.settings.aviation.refreshMinutes = m }
+                if let on = req.query["on"] { model.settings.aviation.enabled = on != "0" }
+                return .text(200, await model.refreshAviationWeather(force: true) + "\n")
             case ("POST", "/mark"):
                 log.mark(String(decoding: req.body, as: UTF8.self))
                 return .text(200, "marked\n")

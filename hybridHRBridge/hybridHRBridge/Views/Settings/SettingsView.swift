@@ -75,6 +75,10 @@ struct SettingsView: View {
             }
 
             Section {
+                NavigationLink { PermissionsView() } label: { SettingLabel("Permissions", icon: "checkmark.shield.fill", color: .indigo) }
+            }
+
+            Section {
                 NavigationLink { DeveloperView() } label: { SettingLabel("Developer", icon: "hammer.fill", color: .gray) }
             }
         }

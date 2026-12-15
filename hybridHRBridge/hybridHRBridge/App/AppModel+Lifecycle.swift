@@ -13,13 +13,17 @@ extension AppModel {
             log.info("Lifecycle", "foreground (link: \(link))")
             appActive = true
             updateLiveHeartRate()
+            FocusStatus.refresh(self)
             Task { await updateWatchFace() } // e.g. a time-zone change while away
+            setAviationPolling(true) // fetches now if due, then every refreshMinutes
+            if settings.devServerEnabled { services.devServer.restart() }
             expireOneShotAlarms()
             if let known = settings.knownWatch, settings.autoReconnect, case .failed = link { Task { await connect(known) } }
         case .background:
             log.info("Lifecycle", "background (link: \(link))")
             appActive = false
             updateLiveHeartRate()
+            setAviationPolling(false)
             BackgroundWork.scheduleRefresh()
             FlightRecorder.shared.flush() // the process may be suspended or killed from here on
         default:
@@ -35,8 +39,37 @@ extension AppModel {
         updateLiveHeartRate()
     }
 
+    /// Streams heart rate for 30 s. Subscribed, the watch reads its optical sensor and sends a value every
+    /// second — 720 packets in 12 idle minutes with the dashboard open — so it's on demand only.
+    func measureHeartRate() {
+        liveHeartRateRequested = true
+        zeroHeartRates = 0
+        updateLiveHeartRate()
+        liveHeartRateStop?.cancel()
+        liveHeartRateStop = Task { [weak self] in
+            try? await Task.sleep(for: .seconds(30))
+            guard !Task.isCancelled else { return }
+            self?.stopMeasuringHeartRate("30 s up")
+        }
+    }
+
+    func stopMeasuringHeartRate(_ reason: String) {
+        guard liveHeartRateRequested else { return }
+        log.info("App", "live heart rate stopped: \(reason)")
+        liveHeartRateRequested = false
+        liveHeartRateStop?.cancel()
+        updateLiveHeartRate()
+    }
+
+    /// 0 bpm means the watch isn't on a wrist: stop after a few of those instead of streaming zeros.
+    func heartRateReading(_ bpm: Int) {
+        heartRate = bpm > 0 ? bpm : nil
+        zeroHeartRates = bpm > 0 ? 0 : zeroHeartRates + 1
+        if zeroHeartRates >= 8 { stopMeasuringHeartRate("the watch isn't being worn") }
+    }
+
     private func updateLiveHeartRate() {
-        let on = appActive && heartRateOnScreen
+        let on = appActive && heartRateOnScreen && liveHeartRateRequested
         guard on != liveHeartRateWanted else { return }
         liveHeartRateWanted = on
         log.debug("App", "live heart rate \(on ? "on" : "off") (app \(appActive ? "in front" : "not in front"), card \(heartRateOnScreen ? "shown" : "hidden"))")

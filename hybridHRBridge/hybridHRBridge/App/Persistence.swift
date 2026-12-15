@@ -12,6 +12,14 @@ struct KnownWatch: Codable, Equatable, Identifiable {
     static let demo = KnownWatch(id: demoID, name: "Demo Hybrid HR", isDemo: true)
 }
 
+struct AviationSettings: Codable, Equatable {
+    var enabled = true
+    var airport = "KPAE"
+    /// How often to fetch while the app is open. In the background iOS decides (BackgroundWork).
+    var refreshMinutes = 30
+    static let refreshChoices = [15, 30, 60, 120]
+}
+
 /// Phone-side preferences (watch-side ones live in `WatchPreferences`).
 struct AppSettings: Codable, Equatable {
     var watch = WatchPreferences()
@@ -38,16 +46,28 @@ struct AppSettings: Codable, Equatable {
     var musicBridgeEnabled = false
     var callAlertsEnabled = false
     var calendarEnabled = false
+    /// Airport weather on the At a Glance face (AppModel+Aviation).
+    var aviation = AviationSettings()
+    /// The last report fetched, kept so the face can be sent it again after a relaunch.
+    var aviationReport: AviationReport?
+    /// The airport's runways, fetched once per airport, for the crosswind.
+    var aviationRunways: AirportRunways?
     var devServerEnabled = false
     var devServerPort: UInt16 = 8080
     var devServerToken = AppSettings.randomToken()
     var commuteDestinations: [String] = ["Home", "Work"]
     /// A Focus with this app's Focus filter is on (FocusFilter.swift); shown as a moon on the watchface.
     var focusActive = false
+    /// The Focus filter has run at least once, so one is set up (shown in Settings ▸ Permissions).
+    var focusFilterSeen = false
     /// Shortcut name per button slot ("1"…"6", see ShortcutButtons). String keys keep the stored JSON an object.
     var buttonShortcuts: [String: String] = [:]
     /// Fingerprint of the bundled shortcut watch app last installed, so an app update reinstalls the copies.
     var shortcutAppBuild = ""
+    /// Build of each At a Glance design last installed by this app, by identifier (WatchFace.build(of:)).
+    var faceBuilds: [String: String] = [:]
+    /// The watchface this app last selected (the watch doesn't report it; changing it on the watch isn't seen).
+    var selectedWatchface = ""
 
     static func randomToken() -> String {
         let chars = Array("abcdefghjkmnpqrstuvwxyz23456789")
@@ -148,6 +168,14 @@ final class ActivityStore {
     private func key(_ date: Date) -> String {
         let c = calendar.dateComponents([.year, .month, .day], from: date)
         return String(format: "%04d-%02d-%02d", c.year!, c.month!, c.day!)
+    }
+
+    /// The most recent synced minute with a heart rate (today or yesterday).
+    func latestHeartRate() -> (bpm: Int, at: Date)? {
+        for day in [Date(), Date().addingTimeInterval(-86_400)] {
+            if let s = samples(on: day).last(where: { $0.heartRate > 0 }) { return (s.heartRate, s.date) }
+        }
+        return nil
     }
 
     func samples(on day: Date) -> [ActivitySample] {
