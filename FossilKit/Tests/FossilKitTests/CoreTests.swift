@@ -76,6 +76,22 @@ final class CoreTests: XCTestCase {
         XCTAssertTrue(new.contains("top_short_press_release"))
     }
 
+    /// Last night's watch: no weatherApp or commuteApp, so those defaults become the notification panel
+    /// and the main menu; a button the user set (bottom, a shortcut copy) stays as it is.
+    func testDeadDefaultButtonsGetBuiltInApps() {
+        var layout = ButtonLayout()
+        layout.bottomShort = "shortcut5App"
+        let installed: Set<String> = ["launcherApp", "musicApp", "notificationsPanelApp", "ringPhoneApp", "shortcut5App"]
+        let fixed = layout.fillingDeadDefaults(installed: installed)
+        XCTAssertEqual(fixed.topShort, "notificationsPanelApp")
+        XCTAssertEqual(fixed.topLong, "notificationsPanelApp")
+        XCTAssertEqual(fixed.middleShort, "launcherApp")
+        XCTAssertEqual(fixed.middleLong, "launcherApp")
+        XCTAssertEqual(fixed.bottomShort, "shortcut5App")
+        XCTAssertEqual(fixed.bottomLong, "musicApp")
+        XCTAssertEqual(ButtonLayout().fillingDeadDefaults(installed: []), ButtonLayout()) // app list not known yet
+    }
+
     /// Face actions (apps/ataglance open_assigned) go to the custom face only, never to the watch's setup.
     func testFaceActionsReachOnlyTheFace() throws {
         let master = [ButtonAssignment(event: "top_hold", appName: "weatherApp")]

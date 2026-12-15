@@ -295,6 +295,11 @@ final class AppModel {
             return
         }
         expireOneShotAlarms()
+        let buttons = settings.watch.buttons.fillingDeadDefaults(installed: Set(apps.map(\.name)))
+        if buttons != settings.watch.buttons {
+            log.info("Buttons", "default buttons for apps the watch doesn't have now open the notification panel / main menu")
+            settings.watch.buttons = buttons // sent to the watch with the other watch settings
+        }
         if liveHeartRateWanted { await watch?.setLiveHeartRate(true) } // subscriptions reset on reconnect
         if settings.alarmsPendingSync { await syncAlarms(quiet: true) } else { await checkWatchAlarms() }
         if !settings.pendingWatchSettings.isEmpty { await syncWatchSettings() }
