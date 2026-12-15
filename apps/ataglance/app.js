@@ -1,4 +1,6 @@
-// At a Glance — a watchface: date, the hour in UTC, your next calendar event, and a row of status icons.
+// At a Glance — a watchface: pills for the date, UTC hour and an airport's flight conditions, a card for
+// your next calendar event, and a row of status icons. Each design (art/layouts.py) is its own app built
+// from this file; a design shows the info keys its layout has and ignores the rest.
 //
 // The watch keeps time itself (hands via enable_time_telling, date and UTC hour from get_unix_time), so
 // the face redraws only when something changes: at the top of each hour, at local midnight, when the
@@ -14,26 +16,37 @@
 //   hour24      true for 14:30, false for 2:30 (the phone's setting)
 //   icons       ["alarm", "focus", "rain", "phone_low"]: shown in that order; unknown names are skipped,
 //               so a newer phone app can't break an older face. The watch adds "no_phone" itself.
+//   wx          airport weather: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
+//               xw: "16R X5G7" (best runway and crosswind) }
+//   button_assignments  [{ button_evt: "bottom_short_press_release", name: "shortcut5App" }, …]
 //   start_app   open an app (kept from Gadgetbridge's face, so the iPhone app's "open on watch" works)
 return {
     node_name: '',
-    manifest: { timers: ['tick'] },
+    manifest: { timers: ['tick', 'hands'] },
     persist: { version: 1, data: [] },
     config: {},
     last_drawn: '',
     last_hour: -1,
     icon_images: { alarm: 'icAlarm', focus: 'icFocus', rain: 'icRain', phone_low: 'icPhoneLow', no_phone: 'icNoPhone' },
     days: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
-    months: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
+    // Frames app.js can hide by naming the blank image of the same size (art/layouts.py HIDEABLE).
+    frames: { wx: '150x24', cat: '56x24', xw: '88x24', card: '172x44' },
+    frame: function (kind, size, shown) { return (shown ? kind : 'blank') + size },
 
     handler: function (event, response) {
         this.wrap_event(event)
         this.wrap_response(response)
-        this.state_machine.handle_event(event, response)
+        try {
+            this.state_machine.handle_event(event, response)
+        } catch (e) {
+            // The watch shows nothing when a face throws; tell the phone so it lands in the logs.
+            var msg = String(e && e.message ? e.message : e).split('"').join("'").substring(0, 120)
+            req_data(this.node_name, '"type": "face_error", "event": "' + event.type + '", "error": "' + msg + '"', 5000, true)
+        }
     },
 
     offset_seconds: function () { return (Number(this.config.utc_offset) || 0) * 60 },
-    // Days since 1970-01-01 → "MON 14 DEC" (civil_from_days, H. Hinnant).
+    // "MON 14": the local weekday and day of the month (civil_from_days, H. Hinnant).
     date_text: function () {
         var days = Math.floor((get_unix_time() + this.offset_seconds()) / 86400)
         var z = days + 719468
@@ -43,10 +56,9 @@ return {
         var doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100))
         var mp = Math.floor((5 * doy + 2) / 153)
         var day = doy - Math.floor((153 * mp + 2) / 5) + 1
-        var month = mp < 10 ? mp + 3 : mp - 9
-        var weekday = ((days % 7) + 11) % 7 // 1970-01-01 was a Thursday
-        return this.days[weekday] + ' ' + day + ' ' + this.months[month - 1]
+        return this.weekday(days) + ' ' + day
     },
+    weekday: function (days) { return this.days[((days % 7) + 11) % 7] }, // 1970-01-01 was a Thursday
     next_event: function () {
         var now = get_unix_time()
         var list = this.config.events || []
@@ -55,15 +67,41 @@ return {
         }
         return undefined
     },
-    next_event_text: function () {
+    // The next event as a "when" line ("13:30 in 4h" today, "TUE 13:30" on a later day) and its title
+    // on one line, cut at a word boundary if it's longer. shown: false = no card.
+    next_event_lines: function () {
         var e = this.next_event()
-        if (!e) return ''
-        var minutes = Math.floor((e.start + this.offset_seconds()) / 60) % 1440
+        if (!e) return { shown: false, when: ' ', title: ' ' }
+        var local = e.start + this.offset_seconds()
+        var minutes = Math.floor(local / 60) % 1440
         var h = Math.floor(minutes / 60)
         var m = minutes % 60
         if (this.config.hour24 === false) h = (h + 11) % 12 + 1
-        var text = localization_snprintf(this.config.hour24 === false ? '%d:%02d ' : '%02d:%02d ', h, m) + (e.title || 'Event')
-        return text.length > 40 ? text.substring(0, 37) + '...' : text // two lines of the event font
+        var day = Math.floor(local / 86400)
+        var today = Math.floor((get_unix_time() + this.offset_seconds()) / 86400)
+        var time = localization_snprintf(this.config.hour24 === false ? '%d:%02d' : '%02d:%02d', h, m)
+        var when = day === today ? time + ' in ' + this.countdown(e.start - get_unix_time())
+            : this.weekday(day) + ' ' + time
+        return { shown: true, when: when, title: this.clip(e.title || 'Event', this.title_chars) }
+    },
+    // Coarse on purpose, so the e-ink redraws rarely: whole hours (rounded up), then 10-minute steps in
+    // the last hour. countdown_change says how many seconds until the text changes.
+    countdown: function (seconds) {
+        var minutes = Math.max(10, Math.ceil(seconds / 600) * 10)
+        return seconds > 3600 ? Math.ceil(seconds / 3600) + 'h' : minutes >= 60 ? '1h' : minutes + 'm'
+    },
+    countdown_change: function (seconds) {
+        var step = seconds > 3600 ? 3600 : 600
+        return seconds - (Math.ceil(seconds / step) - 1) * step
+    },
+    title_chars: 20, // at ppem 14 inside the card
+    // The text if it fits, else as many whole words as fit: a clean cut reads better on the small card
+    // than a trailing "..." (the watch font has no '…'). Mid-word only if the first word alone is too long.
+    clip: function (text, width) {
+        if (text.length <= width) return text
+        var cut = text.substring(0, width)
+        var space = text.charAt(width) === ' ' ? cut.length : cut.lastIndexOf(' ')
+        return space > 0 ? cut.substring(0, space) : cut
     },
     utc_hour: function () { return Math.floor(get_unix_time() / 3600) % 24 },
     icons: function () {
@@ -75,22 +113,53 @@ return {
         if (get_common().app_status !== 'connected') out.push(this.icon_images.no_phone)
         return out.slice(0, 5)
     },
-    // Wakes at the next UTC hour, local midnight or event start, whichever comes first.
+    // A report older than 55 minutes shows "-", decided here so a lost phone can't leave it looking
+    // current (METARs come hourly; the phone fetches a few minutes after the next is due).
+    wx_max_age: 3300,
+    wx_stale_at: function () {
+        var wx = this.config.wx
+        return wx && wx.obs ? Number(wx.obs) + this.wx_max_age : 0
+    },
+    // { shown, cat, xw, note }: the runway part is the best runway and crosswind, else the wind (variable
+    // or calm: no runway). note replaces both in the joined pill: "-" (out of date) or "NO DATA".
+    wx_lines: function () {
+        var wx = this.config.wx
+        if (!wx || !wx.apt) return { shown: false, cat: ' ', xw: ' ', note: ' ' }
+        if (!wx.cat) return { shown: true, cat: '--', xw: 'NO DATA', note: 'NO DATA' }
+        if (get_unix_time() >= this.wx_stale_at()) return { shown: true, cat: '-', xw: '-', note: '-' }
+        return { shown: true, cat: String(wx.cat), xw: String(wx.xw || wx.wind || ' '), note: '' }
+    },
+    // Wakes at the next UTC hour, local midnight, event start, countdown step or report expiry.
     schedule_tick: function () {
         var now = get_unix_time()
         var wait = Math.min(3600 - now % 3600, 86400 - ((now + this.offset_seconds()) % 86400 + 86400) % 86400)
         var e = this.next_event()
-        if (e) wait = Math.min(wait, e.start - now)
+        if (e) wait = Math.min(wait, e.start - now, this.countdown_change(e.start - now))
+        var stale = this.wx_stale_at()
+        if (stale > now) wait = Math.min(wait, stale - now)
         stop_timer(this.node_name, 'tick')
         start_timer(this.node_name, 'tick', (wait + 1) * 1000)
     },
     draw: function (response, force) {
         var icons = this.icons()
+        var lines = this.next_event_lines()
+        var wx = this.wx_lines()
+        var f = this.frames
         var info = {
             json_file: 'face_' + icons.length,
             date: this.date_text(),
-            utc: localization_snprintf('UTC %02d', this.utc_hour()),
-            event: this.next_event_text()
+            utc: localization_snprintf('%02dZ', this.utc_hour()),
+            cat: wx.note ? ' ' : wx.cat, // joined pill
+            xw: wx.note ? ' ' : wx.xw,
+            wx_mid: wx.note || ' ',
+            cat2: wx.cat, // split pills
+            xw2: wx.xw,
+            when: lines.when,
+            title: lines.title,
+            f_wx: this.frame('pill', f.wx, wx.shown),
+            f_cat: this.frame('pill', f.cat, wx.shown),
+            f_xw: this.frame('pill', f.xw, wx.shown),
+            f_card: this.frame('card', f.card, lines.shown)
         }
         for (var i = 0; i < icons.length; i++) info['ic' + i] = icons[i]
         var key = JSON.stringify(info)
@@ -102,6 +171,34 @@ return {
         response.draw = { update_type: full ? 'gc4' : 'du4' }
         response.draw[this.node_name] = { layout_function: 'layout_parser_json', layout_info: info }
     },
+    // A wrist flick: spin the hands once round (as Gadgetbridge's open-source face does), redraw fully
+    // (clears e-ink ghosting) and ask the phone for fresh data, at most once a minute.
+    refresh: function (response) {
+        var now = get_unix_time()
+        disable_time_telling()
+        this.spin_until = now + 3
+        response.move_hands(360, -360, true)
+        stop_timer(this.node_name, 'hands')
+        start_timer(this.node_name, 'hands', 2200)
+        this.draw(response, true)
+        if (!(now - this.last_refresh < 60)) {
+            this.last_refresh = now
+            req_data(this.node_name, '"type": "face_refresh"', 30000, true)
+        }
+    },
+    // With a custom face showing, the watch hands button presses to the face, which opens the assigned
+    // app itself (Gadgetbridge's open-source face does the same with button_assignments).
+    open_assigned: function (event, response) {
+        var list = this.config.button_assignments || []
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && list[i].button_evt === event.type) {
+                response.open_app(list[i].name)
+                return true
+            }
+        }
+        return false
+    },
+    spinning: function () { return this.spin_until > get_unix_time() },
     tell_time: function (response) {
         var hands = enable_time_telling()
         response.move_hands(hands.hour_pos, hands.minute_pos, false)
@@ -150,8 +247,13 @@ return {
         }
         if (state === 'face' && phase === 'during') {
             return function (self, state_machine, event, response) {
-                if (event.type === 'time_telling_update') {
-                    self.tell_time(response) // every 20 s; no redraw
+                if (self.open_assigned(event, response)) return
+                if (event.type === 'flick_away') {
+                    self.refresh(response)
+                } else if (event.type === 'timer_expired' && is_this_timer_expired(event, self.node_name, 'hands')) {
+                    self.tell_time(response) // the flick's spin is over: back to the time
+                } else if (event.type === 'time_telling_update') {
+                    if (!self.spinning()) self.tell_time(response) // every 20 s; no redraw
                 } else if (event.type === 'timer_expired' && is_this_timer_expired(event, self.node_name, 'tick')) {
                     self.draw(response, false)
                     self.schedule_tick()
@@ -165,6 +267,7 @@ return {
             return function (self, response) {
                 disable_time_telling()
                 stop_timer(self.node_name, 'tick')
+                stop_timer(self.node_name, 'hands')
             }
         }
     },

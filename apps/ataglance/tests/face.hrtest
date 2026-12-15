@@ -1,34 +1,85 @@
-# Opening the face draws the date and UTC hour and sets the hands.
+# Opening the face draws the date and UTC hour pills and sets the hands.
 # (hrtool's default test start is 2026-12-16 06:00 UTC, a Wednesday.)
 config utc_offset=0
 open
-expect text "WED 16 DEC"
-expect text "UTC 06"
+expect text "WED 16"
+expect text "06Z"
+expect image pill72x24
+expect image pill72x24
 expect no-image icAlarm
+# No event and no airport yet: the card and the second pill row are hidden (blank frames).
+expect image blank172x44
+expect image blank150x24
+expect no-image card172x44
 # The phone pushes the next event and icons; an unknown icon name is skipped.
 # Events (the calendar sync's Gadgetbridge format): the test starts 06:00 UTC = 1797400800.
 config events=[{"title":"Standup","start":1797402600,"end":1797404400},{"title":"Rainier Flight Service","start":1797408000,"end":1797415200}] icons=["alarm","focus","sparkles"]
-expect text "06:30 Standup"
+expect image card172x44
+expect text "06:30 in 30m"
+expect text "Standup"
 config hour24=false
-expect text "6:30 Standup"
+expect text "6:30 in 30m"
 config hour24=true
 expect image icAlarm
 expect image icFocus
+# The countdown steps down every 10 minutes in the last hour.
+wait 11m
+expect text "06:30 in 20m"
 # The phone disconnecting adds the no-phone icon (decided on the watch).
 set app_status="disconnected"
 expect image icNoPhone
 set app_status="connected"
 expect no-image icNoPhone
 # When the first event starts, the face moves to the next one by itself (no phone needed).
-wait 31m
-expect text "08:00 Rainier"
+wait 20m
+expect text "08:00 in 2h"
+expect text "Rainier Flight"
+expect no-text "..."
 expect no-text "Standup"
-# The next hour redraws the UTC hour.
+# The next hour redraws the UTC hour, and the countdown drops to 1h.
 wait 30m
-expect text "UTC 07"
-# After the last event starts there's nothing to show.
+expect text "07Z"
+expect text "08:00 in 1h"
+# After the last event starts there's nothing to show: the card hides.
 wait 60m
 expect no-text "Rainier"
+expect image blank172x44
 # The local date uses the phone's offset: it's now 08:01 UTC Wednesday, still Tuesday in Hawaii (UTC−10).
 config utc_offset=-600
-expect text "TUE 15 DEC"
+expect text "TUE 15"
+# An event on a later day shows its weekday and no countdown. It's Tue 22:01 in Hawaii.
+config events=[{"title":"Late call","start":1797411600,"end":1797413400},{"title":"Lunch","start":1797463800,"end":1797467400}]
+expect text "23:00 in 1h"
+expect text "Late call"
+wait 60m
+expect text "WED 13:30"
+expect text "Lunch"
+# A long title is cut at a word boundary.
+config events=[{"title":"Quarterly planning review with the platform team","start":1797467400,"end":1797471000}]
+expect text "Quarterly planning"
+# The airport pills: the category, then the best runway and crosswind.
+config wx={"apt":"KPAE","cat":"IFR","obs":1797411000,"wind":"16014G21","xw":"16R X5G7"}
+expect image pill150x24
+expect text "IFR"
+expect text "16R X5G7"
+# Variable or calm wind has no best runway: the wind itself shows.
+config wx={"apt":"KPAE","cat":"VFR","obs":1797411000,"wind":"VRB03","xw":""}
+expect text "VRB03"
+# 55 minutes after the observation the face shows "-" on its own (no phone needed).
+config wx={"apt":"KPAE","cat":"IFR","obs":1797411000,"wind":"16014G21","xw":"16R X5G7"}
+wait 56m
+expect image pill150x24
+expect no-text "16R X5G7"
+# A wrist flick redraws and asks the phone for fresh data.
+event flick_away
+expect request face_refresh
+# An airport with no current report.
+config wx={"apt":"KXXX"}
+expect text "NO DATA"
+# Airport weather turned off: the second row hides again.
+config wx={}
+expect image blank150x24
+# A button with an app assigned opens it (the phone sends the assignments with the watch's button setup).
+config button_assignments=[{"button_evt":"bottom_short_press_release","name":"shortcut5App"}]
+press bottom
+expect opened shortcut5App
