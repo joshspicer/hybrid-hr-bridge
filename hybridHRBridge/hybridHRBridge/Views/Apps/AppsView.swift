@@ -169,16 +169,38 @@ private struct AtAGlanceSection: View {
         Section {
             VStack(alignment: .leading, spacing: 6) {
                 Text("At a Glance").font(.headline)
-                Text("The date, the hour in UTC and your next calendar event, with status icons underneath. Redraws only when something changes, to save battery.")
+                Text("The date, the hour in UTC, airport weather and your next calendar event, with status icons underneath. Redraws only when something changes, to save battery. Flick your wrist to refresh it.")
                     .font(.footnote).foregroundStyle(.secondary)
             }
             ForEach(WatchFace.iconRules, id: \.name) { rule in
                 Label(rule.title, systemImage: rule.symbol).font(.footnote)
             }
-            Button(model.faceInstalled ? "Use This Watchface" : "Install and Use", systemImage: "applewatch") {
-                Task { await model.useAtAGlanceFace() }
+            NavigationLink { AviationSettingsView() } label: {
+                LabeledContent {
+                    if let r = model.settings.aviationReport, model.settings.aviation.enabled {
+                        Text("\(r.airport) \(r.category)").foregroundStyle(AviationSettingsView.color(r.category))
+                    } else {
+                        Text(model.settings.aviation.enabled ? model.settings.aviation.airport : "Off")
+                    }
+                } label: { Label("Airport Weather", systemImage: "airplane") }
             }
-            .disabled(!model.isConnected)
+            // Each design is its own watch app, so switching is just selecting another face.
+            ForEach(WatchFace.designs, id: \.name) { design in
+                let installed = model.apps.contains { $0.name == design.name }
+                let current = model.settings.selectedWatchface == design.name
+                Button { Task { await model.useAtAGlanceFace(design.name) } } label: {
+                    HStack {
+                        VStack(alignment: .leading) {
+                            Text(design.title)
+                            Text(design.summary).font(.caption).foregroundStyle(.secondary)
+                        }
+                        Spacer()
+                        if current { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                        else { Text(installed ? "Use" : "Install").font(.callout) }
+                    }
+                }
+                .disabled(!model.isConnected || current)
+            }
         } header: {
             Text("Included Watchface")
         } footer: {

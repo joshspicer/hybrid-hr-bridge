@@ -13,6 +13,7 @@ extension AppModel {
     func refreshConfiguration() async {
         await perform("Read settings") { try await $0.readConfiguration() }
         await refreshState()
+        await refreshFaceData(reason: "pull to refresh")
     }
 
     func fetchActivity(quiet: Bool = false) async {
@@ -62,6 +63,7 @@ extension AppModel {
     func refreshApps() async {
         await perform("Refresh apps") { try await $0.refreshApps() }
         await refreshState()
+        await refreshFaceData(reason: "pull to refresh")
     }
 
     /// Installs a .wapp. Returns a status line (used by the dev server too).
@@ -103,7 +105,10 @@ extension AppModel {
 
     func activate(_ app: InstalledApp) async {
         if await perform("Activate \(app.name)", { try await $0.activateWatchface(app.name) }) != nil {
-            show("\(app.name) is now the watchface")
+            settings.selectedWatchface = app.name
+            show("\(WatchAppName.display(app.name)) is now the watchface")
+            // A face starts from its defaults when selected: give ours their data straight away.
+            if WatchFace.isOurs(app.name) { await refreshFaceData(reason: "selected \(app.name)") }
         }
     }
 

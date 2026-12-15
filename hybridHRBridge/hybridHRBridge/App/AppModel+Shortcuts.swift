@@ -81,6 +81,15 @@ extension AppModel {
         try await w.sendJSON(WatchJSON.push(labels))
     }
 
+    /// After an app update, reinstalls the shortcut button copies from the bundled build (on connect).
+    func updateShortcutAppsIfOutdated() async {
+        let plan = shortcutAppPlan(settings)
+        guard plan.reinstall, !plan.copies.isEmpty, let build = plan.build else { return }
+        if await perform("Update shortcut buttons", quiet: true, banner: false, { try await Self.prepareShortcutApps(plan, on: $0) }) != nil {
+            settings.shortcutAppBuild = build
+        }
+    }
+
     /// A shortcut button was pressed on the watch.
     func runButtonShortcut(app: String, request: WatchRequest) async {
         let status = await runShortcut(slot: ShortcutButtons.slot(of: app))

@@ -18,7 +18,7 @@
         "visible": true, "inversion": false
     },
     {
-        "id": 3, "parent_id": 1, "type": "text", "text": "#detail", "ppem": 14, "ascent": 22, "color": 2,
+        "id": 3, "parent_id": 1, "type": "text", "text": "#detail", "ppem": 14, "ascent": 22, "color": 3,
         "placement": { "type": "relative" },
         "visible": true, "inversion": false
     }

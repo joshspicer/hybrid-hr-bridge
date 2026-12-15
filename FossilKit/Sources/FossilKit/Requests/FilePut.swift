@@ -99,9 +99,9 @@ public final class FilePutRequest: FossilRequest {
         switch responseType(v) {
         case 3:
             guard v.count == 5 else { throw FossilError.unexpectedResponse("put-init length \(v.count): \(v.hex)") }
-            if v.byte(3) != 0 {
-                FossilLog.warning("FileTransfer", "\(name): put-init status byte \(ResultCode.describe(v.byte(3)))")
-            }
+            // Gadgetbridge doesn't check this byte, but on hardware SOCKET_ALREADY_OPEN here (a failed upload
+            // left open) led to MISS_PACKET after the whole file was sent, so stop before streaming.
+            guard v.byte(3) == 0 else { throw FossilError.watchStatus(operation: name, code: v.byte(3)) }
             return .pending(try makePackets(ctx))
         case 8:
             if v.count == 4 { return .wait }
@@ -182,5 +182,32 @@ public enum EncryptedIV {
         n = n &+ UInt32(truncatingIfNeeded: amount)
         out[12] = UInt8(n >> 24); out[13] = UInt8((n >> 16) & 0xFF); out[14] = UInt8((n >> 8) & 0xFF); out[15] = UInt8(n & 0xFF)
         return out
+    }
+}
+
+/// `[04][handle LE]`, the close FilePut sends after a good upload. A failed upload (CRC mismatch) is left
+/// open on the watch — Gadgetbridge just throws — and the next put-init to that handle then returns
+/// SOCKET_ALREADY_OPEN (hardware, 2026-12-14), so this closes it before retrying. Any status is accepted.
+public final class FileCloseRequest: FossilRequest {
+    public let handle: WatchFileHandle
+    public let name: String
+    public var timeout: TimeInterval = 5
+
+    public init(_ handle: WatchFileHandle) {
+        self.handle = handle
+        self.name = "FileClose \(handle)"
+    }
+
+    public func start(_ ctx: SessionContext) throws -> RequestStep<Void> {
+        var w = ByteWriter(capacity: 3)
+        w.u8(0x04)
+        w.u16(handle.rawValue)
+        return .pending([OutgoingWrite(.fileOperations, w.data)])
+    }
+
+    public func handle(_ n: WatchNotification, _ ctx: SessionContext) throws -> RequestStep<Void> {
+        guard n.characteristic == .fileOperations, n.value.count == 4, n.value.byte(0) & 0x0F == 4 else { return .wait }
+        if n.value.byte(3) != 0 { FossilLog.debug("FileTransfer", "\(name): status \(ResultCode.describe(n.value.byte(3)))") }
+        return .done((), [])
     }
 }

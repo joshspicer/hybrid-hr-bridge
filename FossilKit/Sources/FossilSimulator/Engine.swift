@@ -130,7 +130,9 @@ actor Engine {
         case 0x01 where v.count >= 3: await handleGet(WatchFileHandle(major: v[2], minor: v[1]))
         case 0x02 where v.count >= 3: await handleLookup(major: v[2])
         case 0x03 where v.count >= 15: await handlePutStart(v)
-        case 0x04 where v.count >= 3: await emit(.fileOperations, Data([0x84]) + v.subdata(in: 1..<3) + Data([0x00]))
+        case 0x04 where v.count >= 3:
+            leftOpen = nil
+            await emit(.fileOperations, Data([0x84]) + v.subdata(in: 1..<3) + Data([0x00]))
         case 0x0B where v.count >= 3: await handleDelete(WatchFileHandle(v.u16LE(at: 1)))
         default: state.log("unknown file op \(v.hex)")
         }
@@ -192,9 +194,19 @@ actor Engine {
             await emit(.fileOperations, Data([0x03]) + v.subdata(in: 1..<3) + Data([ResultCode.firmwareInternalNotAuthenticate.rawValue, 0]))
             return
         }
+        if leftOpen == handle { // a damaged upload that was never closed, as on a real watch
+            await emit(.fileOperations, Data([0x03]) + v.subdata(in: 1..<3) + Data([ResultCode.firmwareInternalErrorSocketAlreadyOpen.rawValue, 0]))
+            return
+        }
         upload = Upload(handle: handle, size: size, encrypted: encrypted)
         await emit(.fileOperations, Data([0x03]) + v.subdata(in: 1..<3) + Data([0x00, 0x00]))
     }
+
+    /// Uploads still to corrupt (fault injection for tests).
+    var corruptUploads = 0
+    /// A damaged upload stays open until closed; starting another one on it fails (SOCKET_ALREADY_OPEN).
+    var leftOpen: WatchFileHandle?
+    func corruptNextUploads(_ n: Int) { corruptUploads = n }
 
     private func handleFileData(_ v: Data) async {
         guard var up = upload, !v.isEmpty else { return }
@@ -206,6 +218,16 @@ actor Engine {
         upload = up
         guard up.received.count >= up.size else { return }
         upload = nil
+        if corruptUploads > 0 {
+            // As seen on a real watch: the transfer "succeeds" but its CRC doesn't match, and nothing is stored.
+            corruptUploads -= 1
+            leftOpen = up.handle
+            var bad = up.received; bad[bad.startIndex] ^= 0xFF
+            var ack = ByteWriter()
+            ack.u8(0x08); ack.u16(up.handle.rawValue); ack.u8(0); ack.u32(0); ack.u32(CRC32.checksum(bad))
+            state.log("upload to \(up.handle) corrupted on purpose")
+            return await emit(.fileOperations, ack.data)
+        }
         let status = content.store(up.received, handle: up.handle, encrypted: up.encrypted)
         var ack = ByteWriter()
         ack.u8(0x08); ack.u16(up.handle.rawValue); ack.u8(status.rawValue); ack.u32(0); ack.u32(CRC32.checksum(up.received))

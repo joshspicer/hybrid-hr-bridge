@@ -21,6 +21,9 @@ clean:
 	rm -rf build/files/code build/*.wapp .hremu
 .PHONY: all check test run dev build install clean
 # The iPhone app ships this face (WatchFace.swift).
-bundle: build
-	cp build/ataGlance.wapp ../../hybridHRBridge/hybridHRBridge/WatchApps/ataGlance.wapp
-.PHONY: bundle
+# Frame images, layouts and every design (art/layouts.py VARIANTS) as its own face: build/<identifier>.wapp.
+art:
+	HRTOOL=$(HRTOOL) sh art/build.sh
+bundle: art
+	cp build/ataGlance*.wapp ../../hybridHRBridge/hybridHRBridge/WatchApps/
+.PHONY: bundle art

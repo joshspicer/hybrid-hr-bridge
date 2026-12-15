@@ -31,6 +31,8 @@ public final class AppEmulator {
     public private(set) var frame: RenderedFrame?
     public private(set) var hands: (hour: Double, minute: Double) = (0, 0)
     public private(set) var requests: [Request] = []
+    /// Apps this one opened with response.action {type: 'open_app', node_name} (watchfaces opening button apps).
+    public private(set) var openedApps: [String] = []
     public private(set) var isOpen = false
     public private(set) var clockMs = 0
     public var errors: [Entry] { entries.filter { $0.kind == .error } }
@@ -190,6 +192,10 @@ public final class AppEmulator {
             case let type? where type == "go_home" || type == "go_back":
                 add(.exit, "\(type): back to the \(type == "go_home" ? "watchface" : "launcher")\(kill ? "" : " (app keeps running)")")
                 close()
+            case "open_app"?:
+                let name = action.objectForKeyedSubscript("node_name").toString() ?? ""
+                openedApps.append(name)
+                add(.note, "opened \(name)")
             case let other?: add(.note, "action \(other) isn't modelled by the emulator")
             case nil: break
             }

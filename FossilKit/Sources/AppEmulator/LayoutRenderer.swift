@@ -101,7 +101,8 @@ struct LayoutRenderer {
             let text = string(node["text"])
             let size = number(node["ppem"]) ?? 18
             let align = number(parentNode(node, all)?["cross_alignment"]) ?? 0
-            drawText(text, in: rect, size: size, color: color(node["color"], 3, inverted), align: Int(align), wrap: type == "text_page", canvas)
+            // Hardware: a text node with no color is black (invisible on a dark face); text_page defaults to white.
+            drawText(text, in: rect, size: size, color: color(node["color"], type == "text" ? 0 : 3, inverted), align: Int(align), wrap: type == "text_page", canvas)
         case "image":
             drawIcon(string(node["image_name"]), at: rect, canvas)
         case "wapp_template":
@@ -264,8 +265,10 @@ struct LayoutRenderer {
         let c = Int(number(v) ?? Double(fallback))
         return gray(inverted ? 3 - c : c)
     }
+    /// Levels 0…3. On a real watch level 2 text was barely visible on black, so it's drawn dim here too
+    /// (level 1 hasn't been seen on hardware; it's kept proportionally dimmer).
     private func gray(_ level: Int, alpha: CGFloat = 1) -> CGColor {
-        let v = CGFloat(max(0, min(3, level))) / 3
+        let v: CGFloat = [0, 0.15, 0.3, 1][max(0, min(3, level))]
         return CGColor(red: v, green: v, blue: v, alpha: alpha)
     }
     private func number(_ v: Any?) -> Double? {

@@ -15,7 +15,10 @@ enum BackgroundWork {
 
     static func scheduleRefresh() {
         let request = BGAppRefreshTaskRequest(identifier: refreshID)
-        request.earliestBeginDate = Date().addingTimeInterval(30 * 60)
+        // Airport weather may ask for 15 minutes; iOS still decides when it actually runs.
+        let aviation = AppModel.shared.settings.aviation
+        let minutes = aviation.enabled ? min(30, aviation.refreshMinutes) : 30
+        request.earliestBeginDate = Date().addingTimeInterval(Double(minutes * 60))
         do {
             try BGTaskScheduler.shared.submit(request)
             log.debug("Background", "refresh scheduled (not before \(request.earliestBeginDate!.formatted(date: .omitted, time: .shortened)))")
@@ -43,6 +46,8 @@ enum BackgroundWork {
             if model.settings.weatherEnabled { await model.sendWeather(quiet: true) }
             if model.settings.calendarEnabled { await model.services.calendar.push(quiet: true) }
             await model.fetchActivity(quiet: true)
+            FocusStatus.refresh(model)
+            if model.faceInstalled { await model.refreshAviationWeather() }
             await model.updateWatchFace()
         }
         log.info("Background", String(format: "app refresh finished in %.1fs%@", Date().timeIntervalSince(started),

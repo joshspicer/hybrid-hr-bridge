@@ -197,22 +197,42 @@ struct TodayCard: View {
                 Text("of \(goal.formatted()) steps").font(.caption).foregroundStyle(.secondary)
             }
             Spacer()
-            VStack(alignment: .trailing, spacing: 2) {
-                HStack(spacing: 4) {
-                    Image(systemName: "heart.fill").foregroundStyle(.red).font(.subheadline)
-                    Text(model.heartRate.map { "\($0)" } ?? "—").font(.title3.weight(.semibold)).monospacedDigit()
-                }
-                // Relative text is formatted once; the timeline re-evaluates it ("Synced 5 minutes ago").
-                TimelineView(.periodic(from: .now, by: 30)) { _ in
-                    Text(lastSync).font(.caption).foregroundStyle(.secondary)
+            // Tap for a 30-second live reading; otherwise the last synced value (battery: live heart rate
+            // keeps the watch's sensor and radio busy every second).
+            Button { model.measureHeartRate() } label: {
+                VStack(alignment: .trailing, spacing: 2) {
+                    HStack(spacing: 4) {
+                        Image(systemName: "heart.fill").foregroundStyle(.red).font(.subheadline)
+                            .symbolEffect(.pulse, isActive: model.liveHeartRateRequested)
+                        Text(heartRateText).font(.title3.weight(.semibold)).monospacedDigit()
+                    }
+                    // Relative text is formatted once; the timeline re-evaluates it ("Synced 5 minutes ago").
+                    TimelineView(.periodic(from: .now, by: 30)) { _ in
+                        Text(heartRateCaption).font(.caption).foregroundStyle(.secondary)
+                    }
                 }
             }
+            .buttonStyle(.plain)
+            .accessibilityHint("Measures your heart rate for 30 seconds")
         }
         .padding(.vertical, 4)
         // Live heart rate only while this card is on screen and the app is in front (battery: see
         // AppModel.updateLiveHeartRate).
         .onAppear { model.heartRateShown(true) }
         .onDisappear { model.heartRateShown(false) }
+    }
+
+    private var heartRateText: String {
+        if model.liveHeartRateRequested { return model.heartRate.map { "\($0)" } ?? "…" }
+        return model.activity.latestHeartRate().map { "\($0.bpm)" } ?? "—"
+    }
+
+    private var heartRateCaption: String {
+        if model.liveHeartRateRequested { return "Live" }
+        if let last = model.activity.latestHeartRate() {
+            return "at \(last.at.formatted(date: .omitted, time: .shortened)) · tap for live"
+        }
+        return "Tap for live"
     }
 
     private var lastSync: String {

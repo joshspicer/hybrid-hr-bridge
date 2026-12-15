@@ -76,6 +76,30 @@ final class EndToEndTests: XCTestCase {
         }
     }
 
+    /// A real watch sometimes reports a CRC mismatch for a big upload: it's sent once more, slower, and
+    /// the pace goes back to normal afterwards. Two failures in a row are reported.
+    func testDamagedUploadIsRetriedOnce() async throws {
+        let (watch, sim) = try await connected()
+        let fixtures = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!
+        var wapp = try WappProject.pack(directory: fixtures.appendingPathComponent("timerApp"))
+        wapp.code[0].name = "retryApp"
+        await sim.corruptNextUploads(1)
+        try await watch.install(wapp.encoded())
+        XCTAssertNotNil(sim.state.snapshot.installedApps["retryApp"])
+        let gap = await watch.session.fileDataGap
+        XCTAssertEqual(gap, WatchSession.defaultFileDataGap)
+
+        wapp.code[0].name = "brokenApp"
+        await sim.corruptNextUploads(2)
+        do {
+            try await watch.install(wapp.encoded())
+            XCTFail("two damaged uploads should fail")
+        } catch FossilError.crcMismatch {}
+        XCTAssertNil(sim.state.snapshot.installedApps["brokenApp"])
+        let after = await watch.session.fileDataGap
+        XCTAssertEqual(after, WatchSession.defaultFileDataGap)
+    }
+
     func testInstallActivateAndUninstallApp() async throws {
         let (watch, sim) = try await connected()
         let fixtures = Bundle.module.url(forResource: "Fixtures", withExtension: nil)!

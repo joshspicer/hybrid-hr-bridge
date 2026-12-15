@@ -173,8 +173,11 @@ public actor WatchSession {
         }
     }
 
-    /// Gap between file-data packets (see execute). Tests run against the simulator set it to 0.
-    nonisolated(unsafe) public static var fileDataGap: UInt64 = 15_000_000
+    /// Gap between file-data packets (see execute). 15 ms still corrupted a 21 KB upload on hardware
+    /// (2026-12-14), so it's about one BLE connection interval; a retry after a failed upload doubles it.
+    public static let defaultFileDataGap: UInt64 = 30_000_000
+    public private(set) var fileDataGap: UInt64 = WatchSession.defaultFileDataGap
+    public func setFileDataGap(_ ns: UInt64) { fileDataGap = ns }
 
     private func execute(_ box: ActiveRequest, _ writes: [OutgoingWrite], completion: (() -> Void)?) async {
         do {
@@ -184,7 +187,7 @@ public actor WatchSession {
                 // previous one's callback). iOS will hand the radio ~12 KB in one burst, which the
                 // watch received corrupted (CRC mismatch, 21 KB watchface, fw VA0.0.3.0r.v21); small
                 // uploads that fit in one burst were fine.
-                if w.characteristic == .fileData, i > 0 { try? await Task.sleep(nanoseconds: Self.fileDataGap) }
+                if w.characteristic == .fileData, i > 0 { try? await Task.sleep(nanoseconds: fileDataGap) }
                 try await transport.write(w)
                 box.lastActivity = Date()
                 box.onWrite?(w)
