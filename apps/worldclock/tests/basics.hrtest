@@ -1,0 +1,25 @@
+# World Clock in the emulator: `hrtool test .`
+# Virtual start: 2026-12-14 12:00 local time. Zone offsets are fixed, so expectations use UTC math.
+@start 2026-12-14 12:00
+set hr_bpm=70
+open
+expect text "UTC"
+expect text "1/9"
+# Next zone: London (same offset as UTC), then New York (UTC-5)
+press bottom
+expect text "London"
+press bottom
+expect text "New York"
+expect text "UTC-5"
+# Wrapping backwards from the first zone goes to the last
+press top
+press top
+press top
+expect text "Sydney"
+# Hands keep tracking time while open (tick every 30 s)
+wait 61s
+expect no-text "Error"
+# Middle saves the zone; middle hold exits
+press middle
+hold middle
+expect closed

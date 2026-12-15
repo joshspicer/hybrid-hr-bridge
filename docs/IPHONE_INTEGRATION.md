@@ -1,0 +1,103 @@
+# iPhone integration
+
+How the app connects the watch to iOS features, what runs in the background, and how it keeps the
+watch and the app in agreement. Code paths are under `hybridHRBridge/hybridHRBridge/`.
+
+## Siri, Shortcuts and the Action button
+
+`App/Intents/` exposes App Intents. iOS runs them in the app's process, launching it in the background if
+needed; `IntentSupport.watch(_:)` connects to the watch first.
+
+| Intent | What it does |
+| --- | --- |
+| Set Watch Alarm, Turn Watch Alarm On or Off, Turn All Watch Alarms On or Off, Delete Watch Alarm, Get Next Watch Alarm | Edit the watch's alarm list (`AlarmIntents.swift`) |
+| Find My Watch | Vibrates the watch |
+| Sync Watch | Activity sync, time, weather, calendar |
+| Get Watch Battery Level | Returns the battery percentage |
+| Send Notification to Watch | Shows text on the watch |
+| Open App on Watch, Set Watchface | Opens an installed app, or switches the watchface |
+
+Siri phrases are listed in `WatchIntents.swift` (`AppShortcutsProvider`). Every phrase must name the app.
+
+### Watch buttons that run Shortcuts
+
+A watch button can only open a watch *app*, so the app ships `apps/shortcut` and installs a renamed copy
+per button: `shortcut1App` … `shortcut6App` (top press, top hold, middle press, middle hold, bottom press,
+bottom hold). A press opens that copy, which asks the phone to run the shortcut named for that button in
+Watch ▸ Buttons (`AppModel+Shortcuts.swift`).
+
+- **App on screen:** the shortcut runs at once, through the Shortcuts URL scheme
+  (`shortcuts://x-callback-url/run-shortcut`). The x-callback brings the result back to
+  `hybridhrbridge://shortcut-result`, and the watch shows "Done", "Cancelled" or "The shortcut failed".
+- **App not on screen:** iOS doesn't let an app start a shortcut from the background, so the phone shows
+  a notification. Tapping it runs the shortcut, and the watch says to unlock the iPhone and tap it.
+
+## Focus
+
+`App/Intents/FocusFilter.swift` is a Focus filter. You add it to a Focus in Settings ▸ Focus ▸ (Focus) ▸
+Add Filter ▸ Hybrid HR Bridge. iOS runs it in the background when that Focus turns on or off, and the app
+sets the moon icon on the watchface.
+
+Reading Focus status directly (`INFocusStatusCenter`) needs the Communication Notifications entitlement,
+which is meant for messaging apps.
+
+## Watchface: At a Glance
+
+`apps/ataglance` shows the date, the hour in UTC, the next calendar event and a row of status icons. It
+is bundled in the app and installed from Apps ▸ Included Watchface (`AppModel+WatchFace.swift`).
+
+The watch keeps time itself:
+
+- the hands come from `enable_time_telling`;
+- the date and UTC hour come from `get_unix_time` and the phone's UTC offset;
+- calendar events go out as a list with start times, so the face moves to the next event when one starts,
+  without the phone.
+
+The phone sends only what it alone knows, and only when it changes:
+
+| Icon | Shown when | Sent |
+| --- | --- | --- |
+| alarm | An alarm is on **and the watch confirmed the list** (read back after every write) | After each alarm sync |
+| focus | A Focus with the filter is on | From the Focus filter |
+| rain | Today's chance of rain is 50% or more | After each weather fetch |
+| phone_low | iPhone battery under 20% and unplugged | On battery changes while the app is awake |
+| no_phone | The watch can't reach the app (`get_common().app_status`) | Decided on the watch |
+
+To add an icon:
+
+1. Draw it into `apps/ataglance/build/files/icons` (`hrtool icon`).
+2. Map its name in `icon_images` in `app.js`.
+3. Add a rule in `faceIcons()`.
+
+Older faces skip names they don't know.
+
+## Apple Health
+
+With Settings ▸ Apple Health on, each activity sync writes to Health (`Services/HealthSync.swift`):
+
+- per-minute steps and heart rate;
+- workouts.
+
+Samples carry the watch as their device, so Health can tell them apart from iPhone data.
+
+## Background behaviour and battery
+
+- **Bluetooth state restoration** (`bluetooth-central`): iOS keeps the connection and relaunches the
+  app when the watch sends something (a button, a notification action, a request from a watch app).
+- **App refresh** (`BackgroundWork.refresh`, about every 30 minutes, iOS's choice): runs time sync,
+  pending alarms, weather, calendar, activity sync and the watchface status.
+- **Heart rate** is subscribed only while the dashboard shows it and the app is on screen. Subscribed,
+  the watch sends a reading about once a second, which would wake the app all day. The watch keeps its
+  subscriptions between connections, so the app turns it off explicitly on every connection.
+- **The log file** is written about a second after something is logged, not on a fixed timer.
+- **Location** is a single low-accuracy fix per weather fetch, and the weather is cached for 30 minutes.
+
+## Keeping the app and the watch in agreement
+
+- **Alarms:** after every write the app reads the alarm file back and compares it byte for byte. It
+  also compares on every connection, so a watch reset or another app's changes are corrected. Until the
+  watch confirms, the app shows "Not on your watch yet".
+- **Watch settings:** queued per group and marked saved only when the watch acknowledges the write. An
+  edit made while a send is in flight stays queued.
+- **Uploads:** every file carries a CRC32 that the watch checks. File data is paced about one packet per
+  15 ms, as Android sends it; a 21 KB burst arrived corrupted.

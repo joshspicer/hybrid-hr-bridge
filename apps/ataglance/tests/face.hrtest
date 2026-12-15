@@ -1,0 +1,34 @@
+# Opening the face draws the date and UTC hour and sets the hands.
+# (hrtool's default test start is 2026-12-16 06:00 UTC, a Wednesday.)
+config utc_offset=0
+open
+expect text "WED 16 DEC"
+expect text "UTC 06"
+expect no-image icAlarm
+# The phone pushes the next event and icons; an unknown icon name is skipped.
+# Events (the calendar sync's Gadgetbridge format): the test starts 06:00 UTC = 1797400800.
+config events=[{"title":"Standup","start":1797402600,"end":1797404400},{"title":"Rainier Flight Service","start":1797408000,"end":1797415200}] icons=["alarm","focus","sparkles"]
+expect text "06:30 Standup"
+config hour24=false
+expect text "6:30 Standup"
+config hour24=true
+expect image icAlarm
+expect image icFocus
+# The phone disconnecting adds the no-phone icon (decided on the watch).
+set app_status="disconnected"
+expect image icNoPhone
+set app_status="connected"
+expect no-image icNoPhone
+# When the first event starts, the face moves to the next one by itself (no phone needed).
+wait 31m
+expect text "08:00 Rainier"
+expect no-text "Standup"
+# The next hour redraws the UTC hour.
+wait 30m
+expect text "UTC 07"
+# After the last event starts there's nothing to show.
+wait 60m
+expect no-text "Rainier"
+# The local date uses the phone's offset: it's now 08:01 UTC Wednesday, still Tuesday in Hawaii (UTC−10).
+config utc_offset=-600
+expect text "TUE 15 DEC"

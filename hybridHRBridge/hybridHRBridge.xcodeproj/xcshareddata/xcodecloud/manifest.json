@@ -1,0 +1,9 @@
+{
+  "id" : "a0dd450d-27bb-4765-bb71-075969205dae",
+  "targets" : [
+    {
+      "id" : "CF485A7F-EB55-4FA6-A08B-B7077DAF8452",
+      "name" : "hybridHRBridge"
+    }
+  ]
+}

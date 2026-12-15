@@ -1,0 +1,101 @@
+import SwiftUI
+import UIKit
+import CoreBluetooth
+import FossilKit
+
+/// App lifecycle bookkeeping, and logging of the phone conditions that explain odd behaviour in the
+/// field: background/foreground, Low Power Mode, thermal throttling, memory pressure, data protection
+/// (locked phone → no Keychain), Bluetooth permission.
+extension AppModel {
+    func scenePhaseChanged(_ phase: ScenePhase) {
+        switch phase {
+        case .active:
+            log.info("Lifecycle", "foreground (link: \(link))")
+            appActive = true
+            updateLiveHeartRate()
+            Task { await updateWatchFace() } // e.g. a time-zone change while away
+            expireOneShotAlarms()
+            if let known = settings.knownWatch, settings.autoReconnect, case .failed = link { Task { await connect(known) } }
+        case .background:
+            log.info("Lifecycle", "background (link: \(link))")
+            appActive = false
+            updateLiveHeartRate()
+            BackgroundWork.scheduleRefresh()
+            FlightRecorder.shared.flush() // the process may be suspended or killed from here on
+        default:
+            break
+        }
+    }
+
+    /// Live heart rate streams about once a second, so it's on only while the dashboard shows it and the
+    /// app is in the foreground; otherwise the watch would wake this app all day. Per-minute heart rate
+    /// still arrives with every activity sync.
+    func heartRateShown(_ shown: Bool) {
+        heartRateOnScreen = shown
+        updateLiveHeartRate()
+    }
+
+    private func updateLiveHeartRate() {
+        let on = appActive && heartRateOnScreen
+        guard on != liveHeartRateWanted else { return }
+        liveHeartRateWanted = on
+        log.debug("App", "live heart rate \(on ? "on" : "off") (app \(appActive ? "in front" : "not in front"), card \(heartRateOnScreen ? "shown" : "hidden"))")
+        if !on { heartRate = nil }
+        Task { await watch?.setLiveHeartRate(on) }
+    }
+
+    /// One-time observers; called from init.
+    func observeSystemConditions() {
+        let nc = NotificationCenter.default
+        let info = ProcessInfo.processInfo
+        // applicationState is still .background here even for a tap on the icon, so it can't tell launches
+        // apart: a "foreground" line follows a normal launch, a "[BLE] restored peripheral" line a Bluetooth wake.
+        log.info("Lifecycle", "launch: Low Power Mode \(info.isLowPowerModeEnabled ? "on" : "off"), thermal \(Self.describe(info.thermalState))"
+                 + ", Bluetooth permission \(Self.describe(CBManager.authorization))")
+        nc.addObserver(forName: .NSProcessInfoPowerStateDidChange, object: nil, queue: .main) { _ in
+            Self.note(.info, "Low Power Mode \(ProcessInfo.processInfo.isLowPowerModeEnabled ? "on — iOS may delay background work" : "off")")
+        }
+        nc.addObserver(forName: ProcessInfo.thermalStateDidChangeNotification, object: nil, queue: .main) { _ in
+            let s = ProcessInfo.processInfo.thermalState
+            Self.note(.info, "thermal state \(Self.describe(s))")
+        }
+        nc.addObserver(forName: UIApplication.didReceiveMemoryWarningNotification, object: nil, queue: .main) { _ in
+            Self.note(.warning, "memory warning")
+        }
+        nc.addObserver(forName: UIApplication.protectedDataWillBecomeUnavailableNotification, object: nil, queue: .main) { _ in
+            Self.note(.debug, "phone locked — protected data unavailable")
+        }
+        nc.addObserver(forName: UIApplication.protectedDataDidBecomeAvailableNotification, object: nil, queue: .main) { _ in
+            Self.note(.debug, "phone unlocked — protected data available")
+        }
+        nc.addObserver(forName: UIApplication.willTerminateNotification, object: nil, queue: .main) { _ in
+            Self.note(.info, "terminating")
+            FlightRecorder.shared.flush()
+        }
+    }
+
+    /// Thread-safe logging for notification callbacks.
+    nonisolated static func note(_ level: LogRecord.Level, _ message: String) {
+        FlightRecorder.shared.record(level, .log, "Lifecycle", message)
+    }
+
+    nonisolated static func describe(_ s: ProcessInfo.ThermalState) -> String {
+        switch s {
+        case .nominal: "nominal"
+        case .fair: "fair"
+        case .serious: "serious (throttled)"
+        case .critical: "critical (throttled)"
+        @unknown default: "unknown"
+        }
+    }
+
+    nonisolated static func describe(_ a: CBManagerAuthorization) -> String {
+        switch a {
+        case .allowedAlways: "allowed"
+        case .denied: "denied"
+        case .restricted: "restricted"
+        case .notDetermined: "not asked yet"
+        @unknown default: "unknown"
+        }
+    }
+}

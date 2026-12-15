@@ -8,6 +8,20 @@
 
 ---
 
+## ⚠️ Corrections (December 2026 rewrite)
+
+These were re-checked against Gadgetbridge and are implemented and tested in `FossilKit`. Where the sections below disagree, these win.
+
+1. **CTR IV increment** (`FileEncryptedGetRequest.incrementIV`): the summand is added to the **big-endian int at IV bytes 12–15**, not to `IV[7]`. Packet *n* uses `incrementIV(originalIv, summand * n)`. Packet 0 uses the original IV.
+2. **Decrypted packet header**: byte 0 is the **packet index**, with `0x80` set on the last packet (`0x01` or `0x81` for packet 1, the value GB checks while searching for the summand). It is not just `0x00`/`0x80`.
+3. **Summand search**: GB tries 0x1E…0x2F on packet 1 and keeps the first header match. That can false-match about 1 time in 16, so FossilKit also retries every summand against the final CRC32 (`FileGet.swift`).
+4. **Encrypted put** (`FileEncryptedPutRequest`): every packet is encrypted with the same base IV (no per-packet increment).
+5. **Result code 5 is `VERIFICATION_FAIL`**: the file was rejected (CRC, version or length), not an authentication failure. The full table is in `FossilKit/Sources/FossilKit/Core/Errors.swift` (from GB `ResultCode.java`).
+6. **File versions** in the 12-byte header must come from the watch's DEVICE_INFO (0x0B00) supported-files list. Hard-coded versions cause `VERIFICATION_FAIL`.
+7. **Configuration writes are encrypted** (`ConfigurationPutRequest extends FileEncryptedPutRequest`), each preceded by VerifyPrivateKey.
+8. **.wapp files** are already a complete file container. Upload them raw to 0x15FE (`FilePutRawRequest`, as `FossilHRWatchAdapter.uploadFileIncludesHeader` does) and don't wrap them again.
+9. **On-device confirmation**: on firmware ≥ 2.22, after auth, GB runs CheckDeviceNeedsConfirmationRequest → ConfirmOnDeviceRequest (30 s) → CheckDevicePairingRequest / PerformDevicePairingRequest.
+
 ## Table of Contents
 
 1. [BLE UUIDs](#1-ble-uuids)
@@ -863,3 +877,18 @@ After successfully parsing activity data, send a `FileDeleteRequest` to clear th
 Byte 0:     0x05 (file delete command)
 Bytes 1-2:  File handle (little-endian, 0x0001 for activity)
 ```
+
+## 10. Observed on hardware (not in Gadgetbridge)
+
+Seen on a Skagen Gen 6 Hybrid, firmware VA0.0.3.0r.v21, in December 2026. Each item is handled in FossilKit and has a test built from the captured bytes.
+
+| What | Bytes / behaviour | Handling |
+| --- | --- | --- |
+| Alarm log event | `01 0F nn` then 13-byte entries `0C state(0=ringing, 2=stopped) time(u32 LE) FF minute hour tag(u32)` up to the end of the packet. `nn` is **not** the entry count: after a restart the watch resent all 4 entries with `nn = 1`. | `AlarmLogEntry.parseLog`; the app announces only new entries from the last hour |
+| JSON reply event | `02 01 id {"res":{"master._.config.resp":{}}}` right after connecting. Gadgetbridge only handles `req`. | `WatchEvent.watchReply`, otherwise ignored |
+| File operation notice | `8A <handle LE> 03 30 75 00 00` on 3dda0003 during puts (0x7530 = 30 000, probably a timeout in ms) | Ignored, as Gadgetbridge does |
+| Unknown event | `01 06 0X 06 00 FF 02 00 FF 01` (X = 01, 02, 06) during file transfers | Still undecoded; logged as unknown |
+| Missing alarm file | After a restart, `FileGet 0x0A00` returns `FIRMWARE_INTERNAL_ERROR_NOT_FOUND` | Read as "no alarms" |
+| Config push for an app that isn't there | `widgetChanceOfRain._.config.info` pushed to a face without that widget returns `VERIFICATION_FAIL` on close | Rain and UV are sent only when the widget asks, as in Gadgetbridge |
+| Activity file grows mid-read | Get-init announced 88 bytes and the done packet 94, with a CRC over all 94 (the minute record was appended during the read) | One re-read |
+| Upload burst | A 21 KB app upload sent as fast as iOS allows (~12 KB queued at once) arrived corrupted (CRC mismatch); the retry was followed by a link timeout | File data is paced at ~15 ms a packet (`WatchSession.fileDataGap`); 21 KB takes about 6 s |

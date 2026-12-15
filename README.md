@@ -1,73 +1,87 @@
-> [!WARNING]  
-> This project is very much a work in progress and may change rapidly! Contributions encouraged!
+> [!WARNING]
+> Work in progress. The protocol layer is a careful port of Gadgetbridge and is tested against a simulated watch, but real-hardware testing is just starting. See [docs/E2E_TESTING.md](docs/E2E_TESTING.md).
 
 # Hybrid HR Bridge
 
-iOS companion app for Fossil/Skagen Hybrid HR smartwatches, with the goal of replicating functionality from the discontinued official Fossil app.
+An iOS companion app for Fossil and Skagen **Hybrid HR** watches, built on the protocol reverse-engineered by [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge). It also includes a toolchain for **building and installing your own watch apps**.
 
-## Feature Goals
+## Features
 
-- Bluetooth Low Energy communication with Hybrid HR watches
-- AES-128 authentication using keys from Gadgetbridge
-- Device discovery and connection management
-- Protocol implementation based on [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge)
+✅ means implemented and tested against the simulated watch. Real-hardware results are tracked in [docs/E2E_TESTING.md](docs/E2E_TESTING.md).
 
-## Documentation
+| Area | Status |
+|---|---|
+| Pair, authenticate (AES key), on-watch confirmation, auto-reconnect, background BLE | ✅ |
+| Activity sync: steps, heart rate, calories, workouts; charts and history; Apple Health export | ✅ |
+| Time, units, step goal, vibration, inactivity reminder, workout detection | ✅ |
+| Install / uninstall / open apps, switch watchfaces, download `.wapp` from watch | ✅ |
+| Button assignments, alarms (with optional iPhone backup alarm, iOS 26), quick replies | ✅ |
+| Siri and Shortcuts: alarms, find watch, open an app, sync | ✅ |
+| Notifications: icons and filters, test notifications, incoming calls (CallKit) | ✅ (app notifications go through iOS ANCS, see below) |
+| Music controls ↔ Apple Music | ✅ |
+| Weather (Open-Meteo, no API key), calendar events, "ring my phone" | ✅ |
+| Commute app | Destinations only; it answers "no route yet" (no routing source) |
+| **Custom apps**: `hrtool init/check/emulate/test/dev/build/install`, Mac emulator, Wi-Fi dev server | ✅ |
+| Demo Mode: the whole app running against a simulated watch | ✅ |
 
-- [Protocol Specification](docs/PROTOCOL_SPECIFICATION.md) - BLE protocol details as discovered so far by reverse engineering (may contain inaccuracies or omissions)
-## Getting Started
+> **About notifications:** iOS doesn't let third-party apps read other apps' notifications. Turn on *Settings ▸ Bluetooth ▸ ⓘ (your watch) ▸ Share System Notifications*, and the watch reads them directly from iOS over ANCS.
 
-### Prerequisites
+## Repository layout
 
-1. A Fossil or Skagen Hybrid HR smartwatch
-2. The secret key extracted by MITM'ing skagen app when on first pair of the watch (see [GadgetBridge's docs on this](https://gadgetbridge.org/basics/pairing/fossil-server/))
-3. Git with submodule support for accessing the Gadgetbridge reference implementation
-
-### Cloning the Repository
-
-This repository includes Gadgetbridge as a Git submodule for protocol reference. Clone with submodules:
-
-```bash
-git clone --recurse-submodules https://github.com/joshspicer/hybrid-hr-bridge.git
+```
+FossilKit/                Swift package (iOS 17+ / macOS 14+), no UI
+  Sources/FossilKit       protocol: crypto, file transfer, requests, payloads, .wapp, images, activity parser
+  Sources/FossilBLE       CoreBluetooth transport
+  Sources/FossilSimulator a simulated Hybrid HR (watch side of the protocol) used by tests and Demo Mode
+  Sources/AppEmulator     runs a watch app's app.js on the Mac (firmware model, layout renderer, linter)
+  Sources/hrtool          CLI for building, testing and installing custom watch apps
+  Tests/                  unit and end-to-end tests, including byte-for-byte checks against the Fossil-HR-SDK packer
+hybridHRBridge/           SwiftUI app (iOS 18+) on top of FossilKit
+apps/                     example watch apps with emulator tests (World Clock, Glance)
+tools/                    build-jerry-snapshot.sh (JerryScript 2.1 compiler for watch apps)
+docs/                     protocol spec, e2e checklist, custom-app guide
 ```
 
-Or if you've already cloned without submodules:
+## Getting started
+
+1. **Get your watch key** (16 bytes, used once per watch). See [Gadgetbridge's guide to getting the key](https://gadgetbridge.org/basics/pairing/fossil-server/). If the watch is already paired with Gadgetbridge, copy the key from its device settings, or with ADB:
+   ```bash
+   adb shell "run-as nodomain.freeyourgadget.gadgetbridge cat /data/data/nodomain.freeyourgadget.gadgetbridge/shared_prefs/DEVICE_[MAC_ADDRESS].xml" | grep authkey
+   ```
+   Without a key you can still connect, install apps, send notifications and use music controls.
+2. **Build and run** on an iPhone (open `hybridHRBridge/hybridHRBridge.xcodeproj` in Xcode, select your device, then Run). In the simulator, choose **Try Demo Mode**.
+3. Unpair the watch from the Fossil/Skagen app, tap **Scan**, pick the watch, paste the key, then **Connect**.
 
 ```bash
-git submodule update --init --recursive
+# Tests
+cd FossilKit && swift test
+cd hybridHRBridge && xcodebuild test -project hybridHRBridge.xcodeproj -scheme hybridHRBridge \
+  -destination 'platform=iOS Simulator,name=iPhone 17 Pro'
 ```
 
-For more details on managing the Gadgetbridge submodule, see [docs/GADGETBRIDGE_SUBMODULE.md](docs/GADGETBRIDGE_SUBMODULE.md).
-
-### Extracting Your Device Key
-
-The app requires a device-specific secret key from Gadgetbridge. See the [Troubleshooting Guide](docs/TROUBLESHOOTING.md#how-to-extract-the-correct-key-from-gadgetbridge) for detailed instructions.
-
-**Quick method using ADB:**
-```bash
-adb shell "run-as nodomain.freeyourgadget.gadgetbridge cat /data/data/nodomain.freeyourgadget.gadgetbridge/shared_prefs/DEVICE_[MAC_ADDRESS].xml" | grep authkey
-```
-
-### Building & Running
+## Building your own watch app
 
 ```bash
-cd hybridHRBridge
-xcodebuild -project hybridHRBridge.xcodeproj -scheme hybridHRBridge
+cd FossilKit && swift build -c release
+mkdir -p ~/.local/bin && cp .build/release/hrtool ~/.local/bin/
+../tools/build-jerry-snapshot.sh         # once: builds jerry-snapshot (JerryScript v2.1.0)
+
+hrtool init myApp --title "My App"       # app.js, layout, icons, tests, Makefile
+hrtool emulate myApp                     # run it on the Mac (keys t/m/b; screen shown inline)
+hrtool test myApp                        # scripted tests in myApp/tests/*.hrtest
+hrtool dev myApp                         # every save: check → test → build → install → open on the watch
 ```
 
-**Note:** Bluetooth functionality requires a physical iOS device - it won't work in the simulator.
+Example apps (World Clock, Glance) with tests are in [apps/](apps); `make -C apps` checks, tests and builds them all.
 
-## Troubleshooting
-
-If you see "Authentication rejected by watch" errors, see the [Troubleshooting Guide](docs/TROUBLESHOOTING.md) for help extracting the correct key from Gadgetbridge.
+Turn on the dev server in the app under *Settings ▸ Developer ▸ Dev Server*; it shows the address and token. The full guide is in [docs/CUSTOM_APPS.md](docs/CUSTOM_APPS.md).
 
 ## References
 
-- [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge) - Open source Android app (protocol source)
-- [Fossil HR SDK](https://github.com/dakhnod/Fossil-HR-SDK) - For building custom watch apps
+- [Gadgetbridge](https://codeberg.org/Freeyourgadget/Gadgetbridge): `service/devices/qhybrid` is the source of truth for the protocol.
+- [Fossil-HR-SDK](https://github.com/dakhnod/Fossil-HR-SDK): app format, runtime API, example apps.
+- [docs/PROTOCOL_SPECIFICATION.md](docs/PROTOCOL_SPECIFICATION.md)
 
 ## License
 
-This project is for educational and interoperability purposes. The Fossil Hybrid HR protocol implementation is based on reverse-engineering work by the Gadgetbridge project.  
-
-This project is not affiliated with GadgetBridge or Fossil/Skagen.
+For educational and interoperability purposes. Not affiliated with Gadgetbridge, Fossil or Skagen.
