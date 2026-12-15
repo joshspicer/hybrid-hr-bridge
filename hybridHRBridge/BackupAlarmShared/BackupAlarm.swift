@@ -18,7 +18,7 @@ nonisolated struct BackupAlarmMetadata: AlarmMetadata {
 /// "I'm Up" on the countdown Live Activity: stops today's iPhone alarm. On a repeating alarm stop()
 /// skips only this occurrence (checked on the iOS 26.3 simulator: the alarm went back to scheduled).
 @available(iOS 26.0, *)
-nonisolated struct StopBackupAlarmIntent: LiveActivityIntent {
+struct StopBackupAlarmIntent: LiveActivityIntent { // not nonisolated: @Parameter is a mutable stored property
     static let title: LocalizedStringResource = "Stop iPhone Backup Alarm"
     static let isDiscoverable = false
 
