@@ -66,8 +66,6 @@ final class PhoneAlarmScheduler {
     struct Backup: Equatable { var alarm: WatchAlarm; var delay: Int }
     private var observing = false
     private var player: AVAudioPlayer?
-    /// What each alarm shows, by id: alarm updates carry no attributes.
-    private var shown: [UUID: BackupAlarmMetadata] = [:]
     /// Latest wanted list, applied one reconcile at a time (edits can arrive faster than AlarmKit calls finish,
     /// and interleaved cancel/schedule passes could otherwise schedule the same id twice).
     private var wanted: [Backup]?
@@ -127,7 +125,6 @@ final class PhoneAlarmScheduler {
             countdownDuration: b.delay > 0 ? .init(preAlert: TimeInterval(b.delay * 60), postAlert: nil) : nil,
             schedule: .relative(.init(time: time, repeats: repeats)), attributes: attributes)
         _ = try await AlarmManager.shared.schedule(id: w.id, configuration: configuration)
-        shown[w.id] = metadata
     }
 
     // MARK: Foreground presentation
@@ -136,19 +133,27 @@ final class PhoneAlarmScheduler {
         guard !observing else { return }
         observing = true
         Task {
-            for await alarms in AlarmManager.shared.alarmUpdates {
-                let ringing = alarms.first { $0.state == .alerting } ?? alarms.first { $0.state == .countdown }
-                if let ringing, model(ringing) != AppModel.shared.ringingPhoneAlarm {
-                    log.info("PhoneAlarm", "backup alarm \(ringing.state == .alerting ? "ringing" : "counting down") (\(shown[ringing.id]?.title ?? "alarm"))")
-                }
-                update(ringing)
+            for await alarms in AlarmManager.shared.alarmUpdates { update(Self.current(alarms)) }
+        }
+        // Opening the app mid-countdown: alarmUpdates may say nothing new, so look again.
+        Task {
+            for await _ in NotificationCenter.default.notifications(named: UIApplication.didBecomeActiveNotification) {
+                update(Self.current((try? AlarmManager.shared.alarms) ?? []))
             }
         }
     }
 
+    private static func current(_ alarms: [Alarm]) -> Alarm? {
+        alarms.first { $0.state == .alerting } ?? alarms.first { $0.state == .countdown }
+    }
+
+    /// Worked out from the saved alarm (alarm updates carry no attributes, and the app may have been
+    /// relaunched since it scheduled them).
     private func model(_ alarm: Alarm) -> AppModel.RingingAlarm {
-        let title = shown[alarm.id]?.title ?? AppModel.shared.settings.alarms.first { $0.id == alarm.id }?.title.ifEmpty("Alarm") ?? "Alarm"
-        return .init(id: alarm.id, title: title, ringsAt: alarm.state == .countdown ? shown[alarm.id]?.ringsAt ?? "" : nil)
+        let settings = AppModel.shared.settings
+        guard let w = settings.alarms.first(where: { $0.id == alarm.id }) else { return .init(id: alarm.id, title: "Alarm") }
+        let ringsAt = PhoneBackupAlarms.ringTime(w, delay: PhoneBackupAlarms.delay(of: w, in: settings.phoneBackupDelays))
+        return .init(id: alarm.id, title: w.title.ifEmpty("Alarm"), ringsAt: alarm.state == .countdown ? ringsAt : nil)
     }
 
     /// In front, the app shows the alarm itself: ringing (with sound) or counting down (an I'm Up alert).
@@ -160,6 +165,7 @@ final class PhoneAlarmScheduler {
         }
         let next = model(alarm)
         guard app.ringingPhoneAlarm != next else { return }
+        log.info("PhoneAlarm", "backup alarm \(next.ringsAt == nil ? "ringing" : "counting down") (\(next.title))")
         app.ringingPhoneAlarm = next
         if next.ringsAt == nil { startSound() } else { stopSound() }
     }
