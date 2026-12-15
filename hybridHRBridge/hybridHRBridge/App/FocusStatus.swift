@@ -3,7 +3,8 @@ import Intents
 /// Focus status (INFocusStatusCenter): whether any Focus is on, after the "Focus status" permission.
 /// Reading it also needs the Communication Notifications capability (hybridHRBridge.entitlements) and
 /// NSFocusStatusUsageDescription, per developer reports (developer.apple.com/forums/thread/685744,
-/// /thread/856012). iOS only answers while the app runs, so it's read on foreground, pull to refresh
+/// /thread/856012). App Store Connect then also wants INSendMessageIntent in NSUserActivityTypes
+/// (ITMS-90894, build 85), declared in hybridHRBridge-Info.plist. iOS only answers while the app runs, so it's read on foreground, pull to refresh
 /// and background refresh.
 ///
 /// The Focus filter (Intents/FocusFilter.swift) still wins once it's set up: it runs in the background

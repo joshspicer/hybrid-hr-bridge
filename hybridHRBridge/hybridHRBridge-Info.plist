@@ -24,6 +24,13 @@
 	</array>
 	<key>NSAlarmKitUsageDescription</key>
 	<string>Optional backup alarms ring this iPhone at the same time as your watch alarms.</string>
+	<key>NSUserActivityTypes</key>
+	<array>
+		<!-- Required by App Store Connect (ITMS-90894) for the Communication Notifications entitlement, which
+		     reading Focus status needs (App/FocusStatus.swift). The app doesn't send messages; this is a
+		     personal build, not for App Store review. -->
+		<string>INSendMessageIntent</string>
+	</array>
 	<key>UIBackgroundModes</key>
 	<array>
 		<string>bluetooth-central</string>
