@@ -1,27 +1,22 @@
 # Art sources
 
-Run from `apps/ataglance`.
+Run from `apps/ataglance`. Swift scripts draw the face's images as PNGs; `hrtool icon` converts them to
+the watch's RLE format. `layouts.py` writes the six layouts (face_0 … face_5, by number of status icons). Each design in
+`layouts.VARIANTS` is built as its own watch app (`art/variants.sh`) from the same app.js, so a face
+never carries another design's layouts; to add one, add a variant there and to `WatchFace.designs`.
 
 ```bash
-make art      # frame images, layouts, and every design as its own watch app (art/build.sh)
-make bundle   # make art, then copy the designs into the iPhone app (WatchApps/)
-```
-
-- `layouts.py`: the layouts (face_0 … face_5, by number of status icons) for each design in `VARIANTS`,
-  and `frames.json`, the frame images they use. Each design is its own watch app built from the same
-  app.js, so a face never carries another design's layouts. To add a design, add it to `VARIANTS` and
-  to `WatchFace.designs` in the iPhone app.
-- `shapes.swift`: draws the frames at 4×; `hrtool icon` converts them to the watch's format.
-- `icons.swift`: the status icons, which rarely change, so they're converted by hand:
-
-```bash
-swift art/icons.swift /tmp/out
+swift art/icons.swift /tmp/out      # icAlarm.png, icFocus.png, … at 80×80
 for f in /tmp/out/*.png; do hrtool icon "$f" build/files/icons/$(basename "$f" .png) --size 20; done
+python3 art/layouts.py              # layouts of the default design + art/frames.json (frame sizes)
+swift art/shapes.swift /tmp/out     # every frame in frames.json at 4×, then convert each at its size:
+python3 -c 'import json,subprocess
+for f in json.load(open("art/frames.json")): subprocess.run(["hrtool","icon","/tmp/out/%s.png"%f["name"],"build/files/icons/"+f["name"],"--size","%dx%d"%(f["w"],f["h"])],check=True)'
+make bundle                         # every design (layouts.VARIANTS) as its own .wapp, copied into the iPhone app
 ```
 
 Learned on the watch (fw VA0.0.3.0r.v21); `hrtool check` flags the first two:
-- Layout node ids must stay small: a layout using id 39 or higher drew nothing at all.
+- Layout node ids must stay small: a layout using id 39 or higher drew nothing at all. `layouts.py` numbers
+  nodes 0, 1, 2…
 - No regular expressions in app.js: the watch wouldn't start the face (it fell back to the default face).
 - Text needs `"color": 3` (white); none is black, 2 is barely visible.
-- The watch keeps an image by its name across reinstalls, so frames are named by kind and size
-  (`pill72x24`). If a frame changes look but not size, give it a new kind name.

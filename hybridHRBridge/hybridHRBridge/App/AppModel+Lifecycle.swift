@@ -13,7 +13,6 @@ extension AppModel {
             log.info("Lifecycle", "foreground (link: \(link))")
             appActive = true
             updateLiveHeartRate()
-            FocusStatus.refresh(self)
             Task { await updateWatchFace() } // e.g. a time-zone change while away
             setAviationPolling(true) // fetches now if due, then every refreshMinutes
             if settings.devServerEnabled { services.devServer.restart() }

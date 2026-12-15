@@ -1,6 +1,5 @@
-// At a Glance — a watchface: pills for the date, UTC hour and an airport's flight conditions, a card for
-// your next calendar event, and a row of status icons. Each design (art/layouts.py) is its own app built
-// from this file; a design shows the info keys its layout has and ignores the rest.
+// At a Glance — a watchface: pills for the date, UTC hour and an airport's flight conditions, a card for your next
+// calendar event, and a row of status icons.
 //
 // The watch keeps time itself (hands via enable_time_telling, date and UTC hour from get_unix_time), so
 // the face redraws only when something changes: at the top of each hour, at local midnight, when the
@@ -16,9 +15,6 @@
 //   hour24      true for 14:30, false for 2:30 (the phone's setting)
 //   icons       ["alarm", "focus", "rain", "phone_low"]: shown in that order; unknown names are skipped,
 //               so a newer phone app can't break an older face. The watch adds "no_phone" itself.
-//   wx          airport weather: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
-//               xw: "16R X5G7" (best runway and crosswind) }
-//   button_assignments  [{ button_evt: "bottom_short_press_release", name: "shortcut5App" }, …]
 //   start_app   open an app (kept from Gadgetbridge's face, so the iPhone app's "open on watch" works)
 return {
     node_name: '',
@@ -29,9 +25,7 @@ return {
     last_hour: -1,
     icon_images: { alarm: 'icAlarm', focus: 'icFocus', rain: 'icRain', phone_low: 'icPhoneLow', no_phone: 'icNoPhone' },
     days: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
-    // Frames app.js can hide by naming the blank image of the same size (art/layouts.py HIDEABLE).
-    frames: { wx: '150x24', cat: '56x24', xw: '88x24', card: '172x44' },
-    frame: function (kind, size, shown) { return (shown ? kind : 'blank') + size },
+    months: ['JAN', 'FEB', 'MAR', 'APR', 'MAY', 'JUN', 'JUL', 'AUG', 'SEP', 'OCT', 'NOV', 'DEC'],
 
     handler: function (event, response) {
         this.wrap_event(event)
@@ -46,7 +40,7 @@ return {
     },
 
     offset_seconds: function () { return (Number(this.config.utc_offset) || 0) * 60 },
-    // "MON 14": the local weekday and day of the month (civil_from_days, H. Hinnant).
+    // Days since 1970-01-01 → { weekday: "MON", day: "14", month: "DEC" } (civil_from_days, H. Hinnant).
     date_text: function () {
         var days = Math.floor((get_unix_time() + this.offset_seconds()) / 86400)
         var z = days + 719468
@@ -56,9 +50,10 @@ return {
         var doy = doe - (365 * yoe + Math.floor(yoe / 4) - Math.floor(yoe / 100))
         var mp = Math.floor((5 * doy + 2) / 153)
         var day = doy - Math.floor((153 * mp + 2) / 5) + 1
-        return this.weekday(days) + ' ' + day
+        var month = mp < 10 ? mp + 3 : mp - 9
+        var weekday = ((days % 7) + 11) % 7 // 1970-01-01 was a Thursday
+        return { weekday: this.days[weekday], day: String(day), month: this.months[month - 1] }
     },
-    weekday: function (days) { return this.days[((days % 7) + 11) % 7] }, // 1970-01-01 was a Thursday
     next_event: function () {
         var now = get_unix_time()
         var list = this.config.events || []
@@ -81,7 +76,7 @@ return {
         var today = Math.floor((get_unix_time() + this.offset_seconds()) / 86400)
         var time = localization_snprintf(this.config.hour24 === false ? '%d:%02d' : '%02d:%02d', h, m)
         var when = day === today ? time + ' in ' + this.countdown(e.start - get_unix_time())
-            : this.weekday(day) + ' ' + time
+            : this.days[((day % 7) + 11) % 7] + ' ' + time
         return { shown: true, when: when, title: this.clip(e.title || 'Event', this.title_chars) }
     },
     // Coarse on purpose, so the e-ink redraws rarely: whole hours (rounded up), then 10-minute steps in
@@ -113,23 +108,27 @@ return {
         if (get_common().app_status !== 'connected') out.push(this.icon_images.no_phone)
         return out.slice(0, 5)
     },
-    // A report older than 55 minutes shows "-", decided here so a lost phone can't leave it looking
-    // current (METARs come hourly; the phone fetches a few minutes after the next is due).
+    // Wakes at the next UTC hour, local midnight or event start, whichever comes first.
+    // Airport weather from the phone: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
+    // xw: "16R X5G7" (best runway, crosswind kt) }. METARs come hourly;
+    // one older than 55 minutes shows "-" (out of date), decided by the face itself, so a lost phone can't
+    // leave it looking current. The phone fetches a few minutes after each new report is due.
     wx_max_age: 3300,
     wx_stale_at: function () {
         var wx = this.config.wx
         return wx && wx.obs ? Number(wx.obs) + this.wx_max_age : 0
     },
-    // { shown, cat, xw, note }: the runway part is the best runway and crosswind, else the wind (variable
-    // or calm: no runway). note replaces both in the joined pill: "-" (out of date) or "NO DATA".
+    // Texts for both designs: the joined pill (cat · xw, or mid alone when there's nothing to split)
+    // and the split one (cat2 and xw2 pills). frame: which joined-pill frame to show.
     wx_lines: function () {
         var wx = this.config.wx
-        if (!wx || !wx.apt) return { shown: false, cat: ' ', xw: ' ', note: ' ' }
-        if (!wx.cat) return { shown: true, cat: '--', xw: 'NO DATA', note: 'NO DATA' }
-        if (get_unix_time() >= this.wx_stale_at()) return { shown: true, cat: '-', xw: '-', note: '-' }
-        return { shown: true, cat: String(wx.cat), xw: String(wx.xw || wx.wind || ' '), note: '' }
+        if (!wx || !wx.apt) return { shown: false, frame: 'icPillWx0_4', cat: ' ', xw: ' ', mid: ' ', cat2: ' ', xw2: ' ' }
+        if (!wx.cat) return { shown: true, frame: 'icPillWx_4', cat: ' ', xw: ' ', mid: 'NO DATA', cat2: '--', xw2: 'NO DATA' }
+        if (!wx.obs || get_unix_time() >= this.wx_stale_at()) return { shown: true, frame: 'icPillWx_4', cat: ' ', xw: ' ', mid: '-', cat2: '-', xw2: '-' }
+        // The runway part: best runway and crosswind, else the wind itself (variable or calm: no runway).
+        var cat = String(wx.cat), xw = String(wx.xw || wx.wind || ' ')
+        return { shown: true, frame: 'icPillWx_4', cat: cat, xw: xw, mid: ' ', cat2: cat, xw2: xw }
     },
-    // Wakes at the next UTC hour, local midnight, event start, countdown step or report expiry.
     schedule_tick: function () {
         var now = get_unix_time()
         var wait = Math.min(3600 - now % 3600, 86400 - ((now + this.offset_seconds()) % 86400 + 86400) % 86400)
@@ -143,23 +142,25 @@ return {
     draw: function (response, force) {
         var icons = this.icons()
         var lines = this.next_event_lines()
+        var date = this.date_text()
         var wx = this.wx_lines()
-        var f = this.frames
         var info = {
             json_file: 'face_' + icons.length,
-            date: this.date_text(),
+            date: date.weekday + ' ' + date.day,
             utc: localization_snprintf('%02dZ', this.utc_hour()),
-            cat: wx.note ? ' ' : wx.cat, // joined pill
-            xw: wx.note ? ' ' : wx.xw,
-            wx_mid: wx.note || ' ',
-            cat2: wx.cat, // split pills
-            xw2: wx.xw,
+            // Each design (art/layouts.py VARIANTS) shows the keys it has nodes for and ignores the rest.
+            cat: wx.cat,
+            xw: wx.xw,
+            wx_mid: wx.mid,
+            cat2: wx.cat2,
+            xw2: wx.xw2,
             when: lines.when,
             title: lines.title,
-            f_wx: this.frame('pill', f.wx, wx.shown),
-            f_cat: this.frame('pill', f.cat, wx.shown),
-            f_xw: this.frame('pill', f.xw, wx.shown),
-            f_card: this.frame('card', f.card, lines.shown)
+            // Frames to hide get a transparent image of the same size (art/layouts.py BLANKS).
+            f_wx: wx.frame,
+            f_cat: wx.shown ? 'icPillCat_3' : 'icPillCat0_3',
+            f_xw: wx.shown ? 'icPillXw_3' : 'icPillXw0_3',
+            f_card: lines.shown ? 'icCard_3' : 'icCard0_3'
         }
         for (var i = 0; i < icons.length; i++) info['ic' + i] = icons[i]
         var key = JSON.stringify(info)
@@ -171,8 +172,9 @@ return {
         response.draw = { update_type: full ? 'gc4' : 'du4' }
         response.draw[this.node_name] = { layout_function: 'layout_parser_json', layout_info: info }
     },
-    // A wrist flick: spin the hands once round (as Gadgetbridge's open-source face does), redraw fully
-    // (clears e-ink ghosting) and ask the phone for fresh data, at most once a minute.
+    // A wrist flick: spin the hands once round (as Gadgetbridge's open-source face does, so you can see it
+    // took), redraw everything (a full refresh also clears e-ink ghosting) and ask the phone for fresh data,
+    // at most once a minute. The phone answers with the whole face config (AppModel+AppRequests.swift).
     refresh: function (response) {
         var now = get_unix_time()
         disable_time_telling()
@@ -186,8 +188,9 @@ return {
             req_data(this.node_name, '"type": "face_refresh"', 30000, true)
         }
     },
-    // With a custom face showing, the watch hands button presses to the face, which opens the assigned
-    // app itself (Gadgetbridge's open-source face does the same with button_assignments).
+    // With a custom face showing, the watch hands button presses to the face, which opens the app
+    // assigned to that button itself (as Gadgetbridge's open-source face does with button_assignments:
+    // [{ button_evt: "bottom_short_press_release", name: "shortcut5App" }, …], sent by the phone).
     open_assigned: function (event, response) {
         var list = this.config.button_assignments || []
         for (var i = 0; i < list.length; i++) {
@@ -247,8 +250,9 @@ return {
         }
         if (state === 'face' && phase === 'during') {
             return function (self, state_machine, event, response) {
-                if (self.open_assigned(event, response)) return
-                if (event.type === 'flick_away') {
+                if (self.open_assigned(event, response)) {
+                    // a button with an app on it (Watch ▸ Buttons in the iPhone app)
+                } else if (event.type === 'flick_away') {
                     self.refresh(response)
                 } else if (event.type === 'timer_expired' && is_this_timer_expired(event, self.node_name, 'hands')) {
                     self.tell_time(response) // the flick's spin is over: back to the time

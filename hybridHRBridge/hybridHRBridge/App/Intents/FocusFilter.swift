@@ -3,8 +3,8 @@ import AppIntents
 /// Focus filter: Settings ▸ Focus ▸ (a Focus) ▸ Add Filter ▸ Hybrid HR Bridge.
 ///
 /// iOS runs `perform()` in the background when that Focus turns on or off, so the watchface's moon icon
-/// follows Focus without this app being open. Focus status (FocusStatus.swift) covers anyone who hasn't
-/// added the filter, but only while the app runs; once the filter has run, it decides.
+/// follows Focus without this app being open. (Reading Focus status directly, INFocusStatusCenter, needs
+/// the Communication Notifications entitlement, which is for messaging apps.)
 ///
 /// When the Focus turns off, iOS calls `perform()` again; `SetFocusFilterIntent.current` then no longer
 /// returns a filter. Both are logged so the behaviour can be checked on a device.

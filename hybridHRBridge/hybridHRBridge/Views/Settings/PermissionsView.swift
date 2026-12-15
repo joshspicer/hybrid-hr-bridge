@@ -5,7 +5,6 @@ import UserNotifications
 import MediaPlayer
 import CoreLocation
 import AlarmKit
-import Intents
 
 /// Settings ▸ Permissions: every permission the app uses, its state, and a button to ask for it (or, once
 /// iOS has an answer, to open this app's page in iPhone Settings, since iOS asks only once).
@@ -31,9 +30,9 @@ struct PermissionsView: View {
                     status(model.settings.focusFilterSeen ? .allowed : .notAsked, allowed: "Set up", notAsked: "Not set up")
                 }
             } header: {
-                Text("Focus Filter")
+                Text("Focus")
             } footer: {
-                Text("Focus Status only tells the app that some Focus is on, and only while the app runs. For a moon that follows chosen Focuses even when the app is closed, add this app's filter to them: iPhone Settings ▸ Focus ▸ (a Focus) ▸ Add Filter ▸ Hybrid HR Bridge. Once it has run, the filter decides. It shows as set up once a Focus has turned on or off with it.")
+                Text("iOS has no permission for Focus. Instead, add this app's filter to each Focus that should show the moon: iPhone Settings ▸ Focus ▸ (a Focus) ▸ Add Filter ▸ Hybrid HR Bridge. It shows as set up once a Focus has turned on or off with it.")
             }
         }
         .navigationTitle("Permissions")
@@ -101,12 +100,6 @@ struct PermissionsView: View {
             case .notDetermined: return .notAsked
             default: return .denied
             }
-        case .focus:
-            switch FocusStatus.authorization {
-            case .authorized: return .allowed
-            case .notDetermined: return .notAsked
-            default: return .denied
-            }
         case .location:
             switch model.services.weather.authorizationStatus {
             case .authorizedWhenInUse, .authorizedAlways: return .allowed
@@ -143,10 +136,6 @@ struct PermissionsView: View {
         case .bluetooth: break
         case .notifications: _ = try? await UNUserNotificationCenter.current().requestAuthorization(options: [.alert, .sound])
         case .calendar: _ = try? await EKEventStore().requestFullAccessToEvents()
-        case .focus:
-            _ = await FocusStatus.requestAuthorization()
-            FocusStatus.refresh(model)
-            await model.updateWatchFace()
         case .location:
             model.services.weather.requestPermission()
             try? await Task.sleep(for: .seconds(1)) // the answer arrives through the delegate
@@ -162,14 +151,13 @@ struct PermissionsView: View {
 enum PermissionState { case allowed, denied, notAsked, unknown, unavailable }
 
 enum Permission: CaseIterable {
-    case bluetooth, notifications, calendar, focus, location, music, health, alarms, backgroundRefresh
+    case bluetooth, notifications, calendar, location, music, health, alarms, backgroundRefresh
 
     var title: String {
         switch self {
         case .bluetooth: "Bluetooth"
         case .notifications: "Notifications"
         case .calendar: "Calendar"
-        case .focus: "Focus Status"
         case .location: "Location"
         case .music: "Apple Music"
         case .health: "Apple Health"
@@ -183,7 +171,6 @@ enum Permission: CaseIterable {
         case .bluetooth: "Talking to your watch"
         case .notifications: "Shortcut prompts and alerts"
         case .calendar: "Next event on the watchface"
-        case .focus: "Moon on the watchface while a Focus is on"
         case .location: "Weather and the rain icon"
         case .music: "Music controls on the watch"
         case .health: "Saving steps, heart rate and workouts"
@@ -197,7 +184,6 @@ enum Permission: CaseIterable {
         case .bluetooth: "dot.radiowaves.left.and.right"
         case .notifications: "bell.badge"
         case .calendar: "calendar"
-        case .focus: "moon.fill"
         case .location: "location"
         case .music: "music.note"
         case .health: "heart"

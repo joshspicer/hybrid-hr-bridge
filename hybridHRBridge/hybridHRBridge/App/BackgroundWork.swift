@@ -46,7 +46,6 @@ enum BackgroundWork {
             if model.settings.weatherEnabled { await model.sendWeather(quiet: true) }
             if model.settings.calendarEnabled { await model.services.calendar.push(quiet: true) }
             await model.fetchActivity(quiet: true)
-            FocusStatus.refresh(model)
             if model.faceInstalled { await model.refreshAviationWeather() }
             await model.updateWatchFace()
         }

@@ -3,11 +3,13 @@ import CryptoKit
 import EventKit
 import FossilKit
 
-/// The bundled "At a Glance" watchfaces (apps/ataglance). The face keeps time and moves to the next event
-/// on its own; this file sends what only the phone knows, under `customWatchFace._.config.*` (the
-/// namespace Gadgetbridge's face uses, which the calendar sync and button setup also target): icons,
-/// utc_offset (minutes), hour24 and wx (AppModel+Aviation). The full key list is at the top of app.js.
-/// To add an icon: draw it into the face (icon_images in app.js), then add a rule to `faceIcons()`.
+/// The bundled "At a Glance" watchface (apps/ataglance): date, UTC hour, next calendar event and a row
+/// of status icons. The face keeps time and rolls over to the next event on its own; this file sends
+/// what only the phone knows, under `customWatchFace._.config.*` (the namespace Gadgetbridge's face uses,
+/// which the calendar sync already targets):
+///   icons ["alarm", "focus", "rain", "phone_low"], utc_offset (minutes), hour24.
+/// The watch adds "no_phone" itself. To add an icon: draw it into the face (icons + icon_images in
+/// app.js), then add a rule to `faceIcons()`. Older faces skip names they don't know.
 enum WatchFace {
     /// The designs, each its own watch app built from the same app.js (apps/ataglance, `make bundle`), so
     /// a face only carries its own layouts. All read the same `customWatchFace._.config.*` keys, which the
@@ -79,10 +81,14 @@ extension AppModel {
     /// After an app update, replaces each installed design with its bundled build (on connect). The face's
     /// settings live on the phone and are sent again right after, so nothing is lost.
     func updateFaceIfOutdated() async {
-        for app in apps where WatchFace.isOurs(app.name) && settings.faceBuilds[app.name] != WatchFace.build(of: app.name) {
-            log.info("Face", "updating \(app.name)")
+        for app in apps where WatchFace.isOurs(app.name) {
+            guard let build = WatchFace.build(of: app.name), settings.faceBuilds[app.name] != build,
+                  let data = WatchFace.bundled(app.name) else { continue }
+            log.info("Face", "updating \(app.name) to build \(build)")
             do {
-                try await installFace(app.name)
+                try await install(data)
+                settings.faceBuilds[app.name] = build
+                lastFaceStatus = "" // the reinstalled face starts from its defaults
                 // On hardware the watch kept drawing the old build after it was replaced while on screen;
                 // selecting it again loads the new one.
                 if settings.selectedWatchface == app.name {
@@ -94,12 +100,13 @@ extension AppModel {
         }
     }
 
-    /// Installs a bundled design (if it isn't the current build) and makes it the watchface; `activate`
-    /// sends it its data.
+    /// Installs a bundled design (if needed) and makes it the watchface; `activate` sends it its data.
     func useAtAGlanceFace(_ name: String = WatchFace.name) async {
+        guard let data = WatchFace.bundled(name) else { return show("\(name) is missing from this build", error: true) }
         do {
             if !apps.contains(where: { $0.name == name }) || settings.faceBuilds[name] != WatchFace.build(of: name) {
-                try await installFace(name)
+                try await install(data)
+                settings.faceBuilds[name] = WatchFace.build(of: name) ?? ""
             }
             if let app = apps.first(where: { $0.name == name }) { await activate(app) }
         } catch {
@@ -107,19 +114,11 @@ extension AppModel {
         }
     }
 
-    private func installFace(_ name: String) async throws {
-        guard let data = WatchFace.bundled(name) else { throw FossilError.unexpectedResponse("\(name).wapp is missing from the app") }
-        try await install(data)
-        settings.faceBuilds[name] = WatchFace.build(of: name)
-        lastFaceStatus = "" // a reinstalled face starts from its defaults
-    }
-
     /// Sends the faces everything fresh: a new airport report (if one could be out), the calendar and the
     /// status. Pull to refresh, selecting a face and a wrist flick on the face all come here.
     func refreshFaceData(reason: String) async {
         guard faceInstalled, isConnected else { return }
         log.info("Face", "refreshing face data (\(reason))")
-        FocusStatus.refresh(self)
         if settings.aviation.enabled { await refreshAviationWeather(force: aviationFetchWorthwhile) }
         if settings.calendarEnabled { await services.calendar.push(quiet: true) }
         await updateWatchFace(force: true)

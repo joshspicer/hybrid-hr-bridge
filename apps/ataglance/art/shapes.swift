@@ -3,7 +3,8 @@ import Foundation
 import ImageIO
 import UniformTypeIdentifiers
 
-// Draws the frame images in art/frames.json at 4× as <out dir>/<name>.png; art/build.sh converts them.
+// Draws the face's frame images listed in art/frames.json (written by art/layouts.py) at 4× as PNGs:
+//   swift art/shapes.swift <out dir>     then   hrtool icon <out>/<name>.png build/files/icons/<name> --size WxH
 // A "blank" entry is a transparent image of the same size, which app.js names to hide a frame.
 // One small image per frame rather than one full-screen image: ~57 600 pixels to draw on every redraw
 // made the watch sluggish returning to the face (2026-12-14).

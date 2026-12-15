@@ -4,17 +4,17 @@ config utc_offset=0
 open
 expect text "WED 16"
 expect text "06Z"
-expect image pill72x24
-expect image pill72x24
+expect image icPillDate_3
+expect image icPillUTC_3
 expect no-image icAlarm
 # No event and no airport yet: the card and the second pill row are hidden (blank frames).
-expect image blank172x44
-expect image blank150x24
-expect no-image card172x44
+expect image icCard0_3
+expect image icPillWx0_4
+expect no-image icCard_3
 # The phone pushes the next event and icons; an unknown icon name is skipped.
 # Events (the calendar sync's Gadgetbridge format): the test starts 06:00 UTC = 1797400800.
 config events=[{"title":"Standup","start":1797402600,"end":1797404400},{"title":"Rainier Flight Service","start":1797408000,"end":1797415200}] icons=["alarm","focus","sparkles"]
-expect image card172x44
+expect image icCard_3
 expect text "06:30 in 30m"
 expect text "Standup"
 config hour24=false
@@ -43,7 +43,7 @@ expect text "08:00 in 1h"
 # After the last event starts there's nothing to show: the card hides.
 wait 60m
 expect no-text "Rainier"
-expect image blank172x44
+expect image icCard0_3
 # The local date uses the phone's offset: it's now 08:01 UTC Wednesday, still Tuesday in Hawaii (UTC−10).
 config utc_offset=-600
 expect text "TUE 15"
@@ -59,7 +59,7 @@ config events=[{"title":"Quarterly planning review with the platform team","star
 expect text "Quarterly planning"
 # The airport pills: the category, then the best runway and crosswind.
 config wx={"apt":"KPAE","cat":"IFR","obs":1797411000,"wind":"16014G21","xw":"16R X5G7"}
-expect image pill150x24
+expect image icPillWx_4
 expect text "IFR"
 expect text "16R X5G7"
 # Variable or calm wind has no best runway: the wind itself shows.
@@ -68,7 +68,7 @@ expect text "VRB03"
 # 55 minutes after the observation the face shows "-" on its own (no phone needed).
 config wx={"apt":"KPAE","cat":"IFR","obs":1797411000,"wind":"16014G21","xw":"16R X5G7"}
 wait 56m
-expect image pill150x24
+expect image icPillWx_4
 expect no-text "16R X5G7"
 # A wrist flick redraws and asks the phone for fresh data.
 event flick_away
@@ -78,7 +78,7 @@ config wx={"apt":"KXXX"}
 expect text "NO DATA"
 # Airport weather turned off: the second row hides again.
 config wx={}
-expect image blank150x24
+expect image icPillWx0_4
 # A button with an app assigned opens it (the phone sends the assignments with the watch's button setup).
 config button_assignments=[{"button_evt":"bottom_short_press_release","name":"shortcut5App"}]
 press bottom
