@@ -8,7 +8,7 @@ import FossilKit
 /// namespace Gadgetbridge's face uses, which the calendar sync and button setup also target): icons,
 /// utc_offset (minutes), hour24, wx (AppModel+Aviation) and tz2 (SecondZone). The full key list is at the top of app.js.
 /// To add an icon: draw it into the face (icon_images in app.js), then add a rule to `faceIcons()`.
-enum WatchFace {
+nonisolated enum WatchFace { // constant data and bundle lookups, used from nonisolated default arguments
     /// The designs, each its own watch app built from the same app.js (apps/ataglance, `make bundle`), so
     /// a face only carries its own layouts. All read the same `customWatchFace._.config.*` keys, which the
     /// watch hands to whichever face is showing, so switching designs needs nothing resent.

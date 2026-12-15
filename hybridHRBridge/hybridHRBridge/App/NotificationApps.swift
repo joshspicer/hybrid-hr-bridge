@@ -35,10 +35,9 @@ enum NotificationApps {
         App(id: "com.burbn.instagram", name: "Instagram", symbol: "camera.fill"),
     ]
 
-    /// Fossil's app allowed 13 apps at first; past that the watch may run out of room (unconfirmed).
-    static let suggestedLimit = 12
-
-    static func name(_ bundleID: String) -> String { catalogue.first { $0.id == bundleID }?.name ?? bundleID }
+    /// Fossil's app allowed 13 apps at first; with generic and call taking two filters, 11 are left.
+    /// Past that the watch may run out of room (unconfirmed).
+    static let suggestedLimit = 11
 
     /// A bundle ID as typed: trimmed, and plausible (letters, digits, dots, dashes; at least one dot).
     static func clean(_ text: String) -> String? {

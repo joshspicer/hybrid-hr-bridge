@@ -32,4 +32,13 @@ struct SecondZoneTests {
         #expect(s["offset"] as? Int == 32_400)
         #expect(s["until"] == nil)
     }
+
+    @Test func pickerDetail() {
+        let winter = Date(timeIntervalSince1970: 1_767_225_600) // 2026-01-01
+        #expect(SecondZone.detail("Europe/London", now: winter) == "Europe · UTC")
+        #expect(SecondZone.detail("Asia/Tokyo", now: winter) == "Asia · UTC+9")
+        #expect(SecondZone.detail("Asia/Kolkata", now: winter) == "Asia · UTC+5:30")
+        #expect(SecondZone.detail("America/New_York", now: winter) == "America · UTC−5")
+        #expect(SecondZone.popular.first == "Europe/Amsterdam")
+    }
 }

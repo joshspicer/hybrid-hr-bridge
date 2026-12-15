@@ -16,6 +16,5 @@ struct NotificationAppsTests {
 
     @Test func catalogueHasNoDuplicates() {
         #expect(Set(NotificationApps.catalogue.map(\.id)).count == NotificationApps.catalogue.count)
-        #expect(NotificationApps.name("com.apple.MobileSMS") == "Messages")
     }
 }

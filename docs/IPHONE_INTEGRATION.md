@@ -32,6 +32,15 @@ Watch ▸ Buttons (`AppModel+Shortcuts.swift`).
 - **App not on screen:** iOS doesn't let an app start a shortcut from the background, so the phone shows
   a notification. Tapping it runs the shortcut, and the watch says to unlock the iPhone and tap it.
 
+### Buttons set to apps the watch doesn't have
+
+The watch only accepts installed apps for a button (Gadgetbridge's `overwriteButtons` filters the same
+way), so a button set to anything else does nothing. Some watches don't have the factory defaults
+(Weather, Commute). On connect, a button still on a default the watch lacks is moved to the notification
+panel (`notificationsPanelApp`, top and bottom) or the main menu (`launcherApp`, middle);
+`ButtonLayout.fillingDeadDefaults`. Buttons the user chose are left alone, and Watch ▸ Buttons warns under
+any button whose app is missing.
+
 ## Focus
 
 `App/Intents/FocusFilter.swift` is a Focus filter. You add it to a Focus in Settings ▸ Focus ▸ (Focus) ▸

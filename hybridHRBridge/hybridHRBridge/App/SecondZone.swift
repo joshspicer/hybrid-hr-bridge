@@ -17,6 +17,18 @@ enum SecondZone {
         "Australia/Melbourne": "MEL", "Pacific/Auckland": "AKL",
     ]
 
+    /// The cities with a code above, for the top of the picker, by name.
+    static var popular: [String] { codes.keys.sorted { city($0) < city($1) } }
+
+    /// "Europe · UTC+1" (the region and the offset now) for a picker row.
+    static func detail(_ identifier: String, now: Date = Date()) -> String {
+        guard let tz = zone(identifier) else { return "" }
+        let s = tz.secondsFromGMT(for: now), h = abs(s) / 3600, m = abs(s) / 60 % 60
+        let offset = s == 0 ? "UTC" : "UTC\(s < 0 ? "−" : "+")\(h)" + (m > 0 ? String(format: ":%02d", m) : "")
+        let region = identifier.split(separator: "/").first.map(String.init) ?? ""
+        return region.isEmpty ? offset : "\(region) · \(offset)"
+    }
+
     /// "" means UTC.
     static func zone(_ identifier: String) -> TimeZone? { identifier.isEmpty ? nil : TimeZone(identifier: identifier) }
 

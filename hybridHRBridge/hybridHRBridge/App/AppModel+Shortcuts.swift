@@ -27,8 +27,8 @@ enum ShortcutButtons {
     }
     static func title(_ slot: Int) -> String { positions.first { $0.slot == slot }?.title ?? "Button" }
 
-    static let bundled: Data? = Bundle.main.url(forResource: "shortcutApp", withExtension: "wapp").flatMap { try? Data(contentsOf: $0) }
-    static let bundledBuild: String? = bundled.map { SHA256.hash(data: $0).prefix(8).map { String(format: "%02x", $0) }.joined() }
+    nonisolated static let bundled: Data? = Bundle.main.url(forResource: "shortcutApp", withExtension: "wapp").flatMap { try? Data(contentsOf: $0) }
+    nonisolated static let bundledBuild: String? = bundled.map { SHA256.hash(data: $0).prefix(8).map { String(format: "%02x", $0) }.joined() }
 
     /// The URL that runs `name`, and comes back to this app with the result.
     static func runURL(_ name: String, slot: Int) -> URL? {

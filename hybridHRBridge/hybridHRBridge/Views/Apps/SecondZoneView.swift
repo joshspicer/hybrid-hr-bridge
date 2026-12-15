@@ -31,13 +31,16 @@ struct SecondZoneView: View {
             } footer: {
                 Text("The watch switches to daylight saving time by itself, even without your iPhone nearby.")
             }
-            Section("All Time Zones") {
-                ForEach(zones, id: \.self) { id in
-                    row(id, title: SecondZone.city(id), detail: id.split(separator: "/").first.map(String.init) ?? "")
+            if search.isEmpty {
+                Section("Popular") {
+                    ForEach(SecondZone.popular, id: \.self) { id in row(id, title: SecondZone.city(id), detail: SecondZone.detail(id)) }
                 }
             }
+            Section(search.isEmpty ? "All Time Zones" : "Results") {
+                ForEach(zones, id: \.self) { id in row(id, title: SecondZone.city(id), detail: SecondZone.detail(id)) }
+            }
         }
-        .searchable(text: $search, prompt: "City")
+        .searchable(text: $search, placement: .navigationBarDrawer(displayMode: .always), prompt: "City")
         .navigationTitle("Second Time Zone")
         .onAppear { label = model.settings.secondZoneLabel }
         .onDisappear(perform: saveLabel)
@@ -65,9 +68,11 @@ struct SecondZoneView: View {
                     Text(detail).font(.caption).foregroundStyle(.secondary)
                 }
                 Spacer()
-                if model.settings.secondZone == id { Image(systemName: "checkmark").foregroundStyle(.tint) }
+                if model.settings.secondZone == id { Image(systemName: "checkmark").foregroundStyle(Color.accentColor) }
             }
+            .contentShape(Rectangle())
         }
+        .buttonStyle(.plain) // a list of choices, not links
     }
 
     private func saveLabel() {

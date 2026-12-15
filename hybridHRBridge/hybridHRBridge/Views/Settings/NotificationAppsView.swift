@@ -19,7 +19,7 @@ struct NotificationAppsView: View {
                 }
             } footer: {
                 WatchSyncFooter(note: chosen.count > NotificationApps.suggestedLimit
-                    ? "The watch may not keep more than about \(NotificationApps.suggestedLimit) apps."
+                    ? "The watch may not keep more than \(NotificationApps.suggestedLimit) apps."
                     : "Your watch shows notifications only from the apps turned on here.")
             }
             Section {

@@ -19,7 +19,7 @@ struct ButtonSettings: View {
             } header: {
                 Label("Bottom", systemImage: "arrow.down.circle")
             } footer: {
-                WatchSyncFooter(note: "Apps that aren't installed on the watch are skipped.")
+                WatchSyncFooter(note: "A button only works with an app that's on your watch.")
             }
             Section {
                 Text("Choose **Run a Shortcut** for a button, then type the shortcut's name exactly as it appears in the Shortcuts app. With this app open, the shortcut runs right away. Otherwise your iPhone shows a notification: tap it to run the shortcut.")
