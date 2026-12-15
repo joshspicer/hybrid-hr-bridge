@@ -1,2 +1,8 @@
 hybridHRBridge/build/
 innerloop.db
+# Build output and per-user files
+.DS_Store
+**/.build/
+.swiftpm/
+xcuserdata/
+DerivedData/

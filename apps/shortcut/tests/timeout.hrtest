@@ -1,0 +1,8 @@
+# If the phone never answers, say so and close.
+config label="Garage"
+open
+expect request shortcut_run
+wait 16s
+expect text "didn't answer"
+wait 7s
+expect closed

@@ -1,0 +1,6 @@
+# With no shortcut picked yet, nothing is sent and the app says what to do.
+open
+expect no-request
+expect text "No shortcut yet"
+wait 9s
+expect closed

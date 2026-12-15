@@ -1,0 +1,5 @@
+# If the phone never answers, stop saying "Asking…" after 15 s.
+open
+expect text "Asking your phone"
+wait 16s
+expect text "Nothing yet"

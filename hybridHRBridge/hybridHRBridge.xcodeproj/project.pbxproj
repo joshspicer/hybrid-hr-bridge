@@ -6,6 +6,13 @@
 	objectVersion = 77;
 	objects = {
 
+/* Begin PBXBuildFile section */
+		FOSSILKIT001 /* FossilKit in Frameworks */ = {isa = PBXBuildFile; productRef = FOSSILKIT011 /* FossilKit */; };
+		FOSSILKIT002 /* FossilBLE in Frameworks */ = {isa = PBXBuildFile; productRef = FOSSILKIT012 /* FossilBLE */; };
+		FOSSILKIT003 /* FossilSimulator in Frameworks */ = {isa = PBXBuildFile; productRef = FOSSILKIT013 /* FossilSimulator */; };
+		INNERLOOP0001 /* InnerLoop in Frameworks */ = {isa = PBXBuildFile; productRef = INNERLOOP0002 /* InnerLoop */; };
+/* End PBXBuildFile section */
+
 /* Begin PBXContainerItemProxy section */
 		0A1953752F103FA70019845C /* PBXContainerItemProxy */ = {
 			isa = PBXContainerItemProxy;
@@ -22,10 +29,6 @@
 			remoteInfo = hybridHRBridge;
 		};
 /* End PBXContainerItemProxy section */
-
-/* Begin PBXBuildFile section */
-		INNERLOOP0001 /* InnerLoop in Frameworks */ = {isa = PBXBuildFile; productRef = INNERLOOP0002 /* InnerLoop */; };
-/* End PBXBuildFile section */
 
 /* Begin PBXFileReference section */
 		0A1953672F103FA60019845C /* hybridHRBridge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = hybridHRBridge.app; sourceTree = BUILT_PRODUCTS_DIR; };
@@ -57,6 +60,9 @@
 			buildActionMask = 2147483647;
 			files = (
 				INNERLOOP0001 /* InnerLoop in Frameworks */,
+				FOSSILKIT001 /* FossilKit in Frameworks */,
+				FOSSILKIT002 /* FossilBLE in Frameworks */,
+				FOSSILKIT003 /* FossilSimulator in Frameworks */,
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
@@ -118,6 +124,9 @@
 			name = hybridHRBridge;
 			packageProductDependencies = (
 				INNERLOOP0002 /* InnerLoop */,
+				FOSSILKIT011 /* FossilKit */,
+				FOSSILKIT012 /* FossilBLE */,
+				FOSSILKIT013 /* FossilSimulator */,
 			);
 			productName = hybridHRBridge;
 			productReference = 0A1953672F103FA60019845C /* hybridHRBridge.app */;
@@ -202,7 +211,8 @@
 			mainGroup = 0A19535E2F103FA60019845C;
 			minimizedProjectReferenceProxies = 1;
 			packageReferences = (
-				INNERLOOP0003 /* XCLocalSwiftPackageReference "inner-loop-swift" */,
+				INNERLOOP0003 /* XCLocalSwiftPackageReference "../external/inner-loop-swift" */,
+				FOSSILKIT010 /* XCLocalSwiftPackageReference "../FossilKit" */,
 			);
 			preferredProjectObjectVersion = 77;
 			productRefGroup = 0A1953682F103FA60019845C /* Products */;
@@ -397,21 +407,29 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = hybridHRBridge.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = N7C8DEK852;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "hybridHRBridge-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Lets the music controls on your watch play, pause and skip in the Music app.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
 				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming events are sent to watchfaces that show your calendar.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Hybrid HR Bridge checks which activity it has already saved to Apple Health.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Steps, heart rate and workouts recorded by your watch are saved to Apple Health.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The optional developer server lets hrtool on your Mac install apps on your watch over Wi-Fi.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your approximate location is used to fetch weather for your watch.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
-				"INFOPLIST_KEY_UIBackgroundModes[sdk=iphoneos*]" = "bluetooth-central";
-				"INFOPLIST_KEY_UIBackgroundModes[sdk=iphonesimulator*]" = "bluetooth-central";
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
@@ -445,21 +463,29 @@
 			buildSettings = {
 				ASSETCATALOG_COMPILER_APPICON_NAME = AppIcon;
 				ASSETCATALOG_COMPILER_GLOBAL_ACCENT_COLOR_NAME = AccentColor;
+				CODE_SIGN_ENTITLEMENTS = hybridHRBridge.entitlements;
 				CODE_SIGN_IDENTITY = "Apple Development";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
 				DEVELOPMENT_TEAM = N7C8DEK852;
 				ENABLE_PREVIEWS = YES;
 				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = "hybridHRBridge-Info.plist";
 				INFOPLIST_KEY_ITSAppUsesNonExemptEncryption = NO;
+				INFOPLIST_KEY_LSSupportsOpeningDocumentsInPlace = YES;
+				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Lets the music controls on your watch play, pause and skip in the Music app.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
 				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
+				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming events are sent to watchfaces that show your calendar.";
+				INFOPLIST_KEY_NSHealthShareUsageDescription = "Hybrid HR Bridge checks which activity it has already saved to Apple Health.";
+				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Steps, heart rate and workouts recorded by your watch are saved to Apple Health.";
+				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The optional developer server lets hrtool on your Mac install apps on your watch over Wi-Fi.";
+				INFOPLIST_KEY_NSLocationWhenInUseUsageDescription = "Your approximate location is used to fetch weather for your watch.";
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSceneManifest_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UIApplicationSupportsIndirectInputEvents[sdk=iphonesimulator*]" = YES;
-				"INFOPLIST_KEY_UIBackgroundModes[sdk=iphoneos*]" = "bluetooth-central";
-				"INFOPLIST_KEY_UIBackgroundModes[sdk=iphonesimulator*]" = "bluetooth-central";
+				INFOPLIST_KEY_UIFileSharingEnabled = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphoneos*]" = YES;
 				"INFOPLIST_KEY_UILaunchScreen_Generation[sdk=iphonesimulator*]" = YES;
 				"INFOPLIST_KEY_UIStatusBarStyle[sdk=iphoneos*]" = UIStatusBarStyleDefault;
@@ -494,6 +520,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N7C8DEK852;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
@@ -519,6 +546,7 @@
 				BUNDLE_LOADER = "$(TEST_HOST)";
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N7C8DEK852;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
@@ -543,6 +571,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N7C8DEK852;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
@@ -567,6 +596,7 @@
 			buildSettings = {
 				CODE_SIGN_STYLE = Automatic;
 				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N7C8DEK852;
 				GENERATE_INFOPLIST_FILE = YES;
 				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
 				MACOSX_DEPLOYMENT_TARGET = 26.0;
@@ -628,13 +658,32 @@
 /* End XCConfigurationList section */
 
 /* Begin XCLocalSwiftPackageReference section */
-		INNERLOOP0003 /* XCLocalSwiftPackageReference "inner-loop-swift" */ = {
+		FOSSILKIT010 /* XCLocalSwiftPackageReference "../FossilKit" */ = {
+			isa = XCLocalSwiftPackageReference;
+			relativePath = ../FossilKit;
+		};
+		INNERLOOP0003 /* XCLocalSwiftPackageReference "../external/inner-loop-swift" */ = {
 			isa = XCLocalSwiftPackageReference;
 			relativePath = "../external/inner-loop-swift";
 		};
 /* End XCLocalSwiftPackageReference section */
 
 /* Begin XCSwiftPackageProductDependency section */
+		FOSSILKIT011 /* FossilKit */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FOSSILKIT010 /* XCLocalSwiftPackageReference "../FossilKit" */;
+			productName = FossilKit;
+		};
+		FOSSILKIT012 /* FossilBLE */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FOSSILKIT010 /* XCLocalSwiftPackageReference "../FossilKit" */;
+			productName = FossilBLE;
+		};
+		FOSSILKIT013 /* FossilSimulator */ = {
+			isa = XCSwiftPackageProductDependency;
+			package = FOSSILKIT010 /* XCLocalSwiftPackageReference "../FossilKit" */;
+			productName = FossilSimulator;
+		};
 		INNERLOOP0002 /* InnerLoop */ = {
 			isa = XCSwiftPackageProductDependency;
 			productName = InnerLoop;

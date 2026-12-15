@@ -1,0 +1,17 @@
+# Opening the app (a button press) asks the phone to run this button's shortcut.
+config label="Lights off"
+open
+expect request shortcut_run
+expect text "Lights off"
+expect text "Sending to iPhone"
+expect hands 180 180
+# The phone answers (in the app: AppModel+Shortcuts)
+config status="Running on iPhone"
+expect text "Running on iPhone"
+# ...and the app closes itself a few seconds later.
+wait 7s
+expect closed
+# Opening again asks again, even though the last answer is still in the config.
+open
+expect request shortcut_run
+expect text "Sending to iPhone"

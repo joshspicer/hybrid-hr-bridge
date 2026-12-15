@@ -1,0 +1,9 @@
+# The phone can push today's zone list (DST-correct offsets) as config.
+@start 2026-12-14 12:00
+open
+config zones=[["Home",-480],["Office",60]]
+expect text "Home"
+expect text "1/2"
+press bottom
+expect text "Office"
+expect text "UTC+1"

@@ -1,0 +1,25 @@
+[
+    {
+        "id": 0, "type": "wapp_template", "header_icon": "icHome", "title_string": "#title",
+        "is_header_selected": false,
+        "dimension": { "type": "rigid", "width": 240, "height": 240 },
+        "placement": { "type": "absolute", "left": 0, "top": 0 },
+        "visible": true, "inversion": false
+    },
+    {
+        "id": 1, "parent_id": 0, "type": "container", "direction": 1, "main_alignment": 0, "cross_alignment": 1,
+        "dimension": { "type": "rigid", "width": 240, "height": 80 },
+        "placement": { "type": "absolute", "left": 0, "top": 125 },
+        "visible": true, "inversion": false
+    },
+    {
+        "id": 2, "parent_id": 1, "type": "text", "text": "#time", "ppem": 36, "ascent": 36, "color": 3,
+        "placement": { "type": "relative" },
+        "visible": true, "inversion": false
+    },
+    {
+        "id": 3, "parent_id": 1, "type": "text", "text": "#detail", "ppem": 14, "ascent": 22, "color": 2,
+        "placement": { "type": "relative" },
+        "visible": true, "inversion": false
+    }
+]

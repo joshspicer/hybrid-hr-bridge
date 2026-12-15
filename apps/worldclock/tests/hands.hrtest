@@ -1,0 +1,13 @@
+# The hands show the selected zone's time. 12:00 UTC → UTC zone 12:00, New York 07:00, Tokyo 21:00.
+@start 2026-12-14 12:00Z
+open
+expect text "12:00"
+expect hands 0 0
+press bottom
+press bottom
+expect text "07:00"
+expect hands 210 0
+# 30 minutes later the hands have moved: 07:30 → hour 225°, minute 180°
+wait 30m
+expect text "07:30"
+expect hands 225 180
