@@ -50,7 +50,19 @@ struct ButtonSettings: View {
         picker(title, binding, slot: slot)
         if binding.wrappedValue == ShortcutButtons.appName(slot) {
             ShortcutNameField(slot: slot)
+        } else if isMissing(binding.wrappedValue) {
+            // The watch only accepts installed apps for a button (overwriteButtons), so this one does nothing.
+            Label("\(WatchAppName.display(binding.wrappedValue)) isn't on your watch, so this button does nothing. Pick another app or install it.",
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote).foregroundStyle(.orange)
         }
+    }
+
+    /// Set to an app the watch doesn't have (shortcut copies and face actions are handled elsewhere).
+    private func isMissing(_ name: String) -> Bool {
+        guard !model.apps.isEmpty, ShortcutButtons.slot(of: name) == nil, !ButtonLayout.faceActions.contains(name),
+              name != "workoutApp" else { return false }
+        return !model.apps.contains { $0.name == name }
     }
 
     private var choices: [String] {
@@ -68,7 +80,7 @@ struct ButtonSettings: View {
             Label("Second Time Zone on Hands", systemImage: "globe").tag("faceZone")
             Divider()
             ForEach(choices, id: \.self) { name in
-                let missing = !model.apps.isEmpty && !model.apps.contains { $0.name == name }
+                let missing = isMissing(name)
                 Text(WatchAppName.display(name) + (missing ? " (not installed)" : "")).tag(name)
             }
         }
