@@ -43,8 +43,16 @@ which is meant for messaging apps.
 
 ## Watchface: At a Glance
 
-`apps/ataglance` shows the date, the hour in UTC, the next calendar event and a row of status icons. It
-is bundled in the app and installed from Apps ▸ Included Watchface (`AppModel+WatchFace.swift`).
+`apps/ataglance` shows pills for the date and the UTC hour, then an airport's flight category and best
+runway, a two-line card with the next calendar event, and a row of status icons. It comes in designs
+(`WatchFace.designs`: "At a Glance" joins category and runway in one pill, "At a Glance Split" uses two),
+each its own watch app so each stays small; all read the same config, so switching needs nothing resent.
+They're bundled in the app and installed from Apps ▸ Included Watchface (`AppModel+WatchFace.swift`).
+
+The phone sends everything again (`refreshFaceData`) when a design is selected (a face starts from its
+defaults), on pull to refresh on the Dashboard or Apps tab, and when you flick your wrist: the face spins
+its hands once, redraws fully and sends `{"type":"face_refresh"}` (at most once a minute), the event
+Gadgetbridge's open-source face uses for the same gesture.
 
 The watch keeps time itself:
 
@@ -71,6 +79,21 @@ To add an icon:
 
 Older faces skip names they don't know.
 
+### Airport weather
+
+The face's flight pill shows the category (VFR / MVFR / IFR / LIFR) and the best runway with its crosswind
+("16R X5G7"), or the wind when it's variable or calm. A report more than 55 minutes old shows "-", decided on
+the watch. The phone fetches when the interval is up and also about 65 minutes after the last observation
+(when the next hourly report should be out), then every 5 minutes until it appears. Set it up in Apps ▸ Included Watchface ▸ Airport Weather: the airport (default KPAE; "PAE" becomes
+"KPAE"), how often to check, and Refresh Now. The screen also shows the ceiling, the wind and the raw METAR.
+
+- Data: the [aviationweather.gov Data API](https://aviationweather.gov/data/api/) (`/api/data/metar?ids=…&format=json`),
+  no key. Its `fltCat` is used; if missing, the category is computed from ceiling and visibility.
+- When: at the chosen interval while the app is open; on connect; in background app refresh (iOS decides, so
+  it may be less often). The watch gets it only when something changed.
+- Staleness: the face marks a report older than 2 hours as OLD by itself, so it can't look current after the
+  phone stops updating it.
+
 ## Apple Health
 
 With Settings ▸ Apple Health on, each activity sync writes to Health (`Services/HealthSync.swift`):
@@ -86,8 +109,9 @@ Samples carry the watch as their device, so Health can tell them apart from iPho
   app when the watch sends something (a button, a notification action, a request from a watch app).
 - **App refresh** (`BackgroundWork.refresh`, about every 30 minutes, iOS's choice): runs time sync,
   pending alarms, weather, calendar, activity sync and the watchface status.
-- **Heart rate** is subscribed only while the dashboard shows it and the app is on screen. Subscribed,
-  the watch sends a reading about once a second, which would wake the app all day. The watch keeps its
+- **Heart rate** is live only on request: tapping it on the dashboard subscribes for 30 seconds (it also
+  stops after 8 zero readings, when the watch isn't worn). Subscribed, the watch sends a reading about
+  once a second and probably keeps its optical sensor on; 12 idle minutes cost 720 packets. The watch keeps its
   subscriptions between connections, so the app turns it off explicitly on every connection.
 - **The log file** is written about a second after something is logged, not on a fixed timer.
 - **Location** is a single low-accuracy fix per weather fetch, and the weather is cached for 30 minutes.
@@ -99,5 +123,8 @@ Samples carry the watch as their device, so Health can tell them apart from iPho
   watch confirms, the app shows "Not on your watch yet".
 - **Watch settings:** queued per group and marked saved only when the watch acknowledges the write. An
   edit made while a send is in flight stays queued.
-- **Uploads:** every file carries a CRC32 that the watch checks. File data is paced about one packet per
-  15 ms, as Android sends it; a 21 KB burst arrived corrupted.
+- **Uploads:** every file carries a CRC32 that the watch checks. File data is paced one packet per 30 ms
+  (15 ms, as Android sends it, still corrupted uploads right after connecting). A damaged upload is
+  closed on the watch and sent once more, more slowly.
+- **The watchface:** the app bundles At a Glance and, on connect, installs it again whenever the bundled
+  build differs from the one on the watch, then reselects it if it's the active face.
