@@ -126,27 +126,39 @@ expect hands 225.5 187
 # UTC again.
 config tz2={"label":"Z","offset":0}
 expect text "10Z"
-# Local weather beside the hub (10:31 UTC now): the temperature, and rain as the time it starts…
-config utc_offset=0 local={"temp":"46°","rain":1797418800,"dry":1797426900}
-expect text "46°"
-expect image pill56x24
-expect image pill84x24
+# Local weather beside the hub (10:31 UTC now), two pills the same size: the temperature and sky, and
+# the next rain as the time it starts…
+config utc_offset=0 local={"temp":"46°","sky":"CLOUDY","until":1797440400,"rain":[{"start":1797418800,"end":1797426900,"snow":false},{"start":1797433200,"end":1797436800,"snow":false}]}
+expect text "46° CLOUDY"
 expect text "RAIN 11:00"
+expect image pill84x24
+expect no-image pill56x24
 # …then, once it's raining, the time left in the card's steps (11:01; it stops at 13:15)…
 wait 30m
 expect text "RAIN 3h"
 wait 90m
 expect text "RAIN 50m"
-# …and the pill hides when it has stopped (no phone needed).
+# …and when it stops, the next shower's start, with no phone needed (13:16).
 wait 45m
+expect text "RAIN 15:00"
+# After the last spell: NO RAIN (16:01)…
+wait 165m
+expect text "NO RAIN"
+# …until the report runs out at 17:00, when both pills hide rather than show old weather.
+wait 60m
+expect no-text "NO RAIN"
+expect no-text "46°"
 expect image blank84x24
-expect no-text "RAIN"
-# Raining with no end in the forecast.
-config local={"temp":"44°","rain":1797420000,"dry":0}
-expect text "RAIN"
-# No rain in the forecast: only the temperature. Weather off: neither pill.
-config local={"temp":"51°"}
-expect image blank84x24
-expect text "51°"
+# Snow, still falling at the end of the forecast, and a sky word too long to fit beside the temperature.
+config local={"temp":"-12°","sky":"PT CLDY","rain":[{"start":1797460000,"end":0,"snow":true}]}
+expect text "SNOW"
+expect text "-12°"
+expect no-text "-12° PT CLDY"
+# No rain in the forecast; rain not known (only the temperature); weather off (neither).
+config local={"temp":"51°","sky":"CLEAR","rain":[]}
+expect text "NO RAIN"
+expect text "51° CLEAR"
+config local={"temp":"51°","sky":"CLEAR"}
+expect no-text "NO RAIN"
 config local={}
-expect image blank56x24
+expect no-text "51° CLEAR"

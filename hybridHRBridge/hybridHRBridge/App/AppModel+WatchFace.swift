@@ -122,14 +122,21 @@ extension AppModel {
         lastFaceStatus = "" // a reinstalled face starts from its defaults
     }
 
-    /// The face's `local` value: the temperature and the next rain (WeatherService.rainWindow) as unix
-    /// seconds, so the face counts down by itself. Empty with weather off or nothing fetched yet.
+    /// The face's `local` value (apps/ataglance/app.js): the temperature and sky, and the rain and snow
+    /// spells (WeatherService.rainWindows) in unix seconds, so the face counts down by itself. `until`: the
+    /// face hides both pills then, if no newer report came (the phone was away). It's two to four hours
+    /// after the fetch, in 2-hour steps, so it changes, and the face is sent anything, at most every two
+    /// hours when nothing else did. Empty with weather off or nothing fetched yet.
     func localWeatherStatus() -> [String: Any] {
-        guard settings.weatherEnabled, let report = services.weather.lastReport else { return [:] }
-        var out: [String: Any] = ["temp": "\(report.temperature)°"]
-        if let rain = services.weather.lastRain {
-            out["rain"] = Int(rain.start.timeIntervalSince1970)
-            out["dry"] = rain.end.map { Int($0.timeIntervalSince1970) } ?? 0
+        let weather = services.weather
+        guard settings.weatherEnabled, let report = weather.lastReport, let at = weather.lastFetched else { return [:] }
+        let step = 7200
+        var out: [String: Any] = ["temp": "\(report.temperature)°", "sky": weather.lastSky,
+                                  "until": Int(at.timeIntervalSince1970) / step * step + 2 * step]
+        if let rain = weather.lastRain {
+            out["rain"] = rain.map { w -> [String: Any] in
+                ["start": Int(w.start.timeIntervalSince1970), "end": w.end.map { Int($0.timeIntervalSince1970) } ?? 0, "snow": w.snow]
+            }
         }
         return out
     }

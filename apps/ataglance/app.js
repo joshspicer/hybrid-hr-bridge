@@ -1,33 +1,11 @@
-// At a Glance — a watchface: pills for the date, UTC hour and an airport's flight conditions, a card for
-// your next calendar event, and a row of status icons. Each design (art/layouts.py) is its own app built
-// from this file; a design shows the info keys its layout has and ignores the rest.
+// At a Glance — a watchface: pills for the date, UTC hour, an airport's flight conditions and the local
+// weather, a card for your next calendar event, and a row of status icons (layout: art/layouts.py).
 //
 // The watch keeps time itself (hands via enable_time_telling, date and UTC hour from get_unix_time), so
 // the face redraws only when something changes: at the top of each hour, at local midnight, when the
 // phone pushes new data, or when the phone connects or disconnects. E-ink only uses power to change.
 //
-// Phone → watch: {"push":{"set":{"customWatchFace._.config.<key>": …}}} (the namespace Gadgetbridge's
-// face uses; see HybridHRWatchfaceFactory and its start_app push). Keys:
-//   utc_offset  local offset from UTC in minutes, for the date
-//   events      the next few calendar events, in Gadgetbridge's calendar format (onSendCalendar:
-//               {"title", "start", "end", …}, start/end in unix seconds), soonest first. The face shows
-//               the first that hasn't started and moves on by itself when it starts, so it stays right
-//               even if the phone doesn't wake up for hours.
-//   hour24      true for 14:30, false for 2:30 (the phone's setting)
-//   icons       ["alarm", "focus", "phone_low"]: shown in that order; unknown names are skipped,
-//               so a newer phone app can't break an older face. The watch adds "no_phone" itself.
-//   wx          airport weather: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
-//               ceil: "OVC008" (or the visibility, "2SM", when that's what makes it IFR; "" for none),
-//               xw: "16R X5G7" (best runway and crosswind), poll: seconds between asks for new weather }
-//   local       local weather beside the hub: { temp: "46°", rain: unix seconds rain starts (0: none in the
-//               next 12 hours), dry: unix seconds it stops (0: not in the forecast) }
-//   tz2         second time zone for the hour pill: { label: "LON", offset: seconds east of UTC, until:
-//               unix seconds of its next offset change, next: the offset after it }, so the face stays right
-//               across a DST change without the phone. None, or label "Z": UTC ("14Z").
-//   button_assignments  [{ button_evt: "bottom_short_press_release", name: "shortcut5App" }, …]. Two names
-//               are actions of this face instead of apps: faceRefresh (as a wrist flick) and faceZone (the
-//               hands show the second time zone for a few seconds).
-//   start_app   open an app (kept from Gadgetbridge's face, so the iPhone app's "open on watch" works)
+// Phone → watch: customWatchFace._.config.<key> pushes. The keys are listed in README.md.
 return {
     node_name: '',
     manifest: { timers: ['tick', 'hands'] },
@@ -38,7 +16,7 @@ return {
     icon_images: { alarm: 'icAlarm', focus: 'icFocus', phone_low: 'icPhoneLow', no_phone: 'icNoPhone' },
     days: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
     // Frames app.js can hide by naming the blank image of the same size (art/layouts.py HIDEABLE).
-    frames: { wx: '150x24', rain: '84x24', temp: '56x24', card: '172x44' },
+    frames: { wx: '150x24', rain: '84x24', temp: '84x24', card: '172x44' },
     frame: function (kind, size, shown) { return (shown ? kind : 'blank') + size },
 
     handler: function (event, response) {
@@ -94,24 +72,47 @@ return {
         if (this.config.hour24 === false) h = (h + 11) % 12 + 1
         return localization_snprintf(this.config.hour24 === false ? '%d:%02d' : '%02d:%02d', h, m)
     },
-    // Local weather beside the hub (config.local): the temperature, and rain as the time it starts
-    // ("RAIN 14:15") or, once it has, the time left in the event card's steps ("RAIN 2h", "RAIN 40m"; just
-    // "RAIN" with no end in the forecast). The phone sends the times, so this runs on with the phone away;
-    // the rain pill hides when there's none in the forecast or it has stopped.
+    // Local weather beside the hub (config.local), two pills the same size so the face stays symmetric.
+    // Right: the temperature and sky ("43° CLOUDY"; just "43°" if both don't fit). Left: the next rain or
+    // snow, as the time it starts ("RAIN 14:15", "SNOW 03:00") or, once it has, the time left in the event
+    // card's steps ("RAIN 2h", "RAIN 40m"; just "RAIN" with no end in the forecast), else "NO RAIN". The
+    // phone sends the times, so this carries on with the phone away, onto the next spell when one ends,
+    // until `until`, when both hide rather than show old weather.
     local_lines: function () {
-        var l = this.config.local || {}, now = get_unix_time()
-        var rain = ''
-        if (l.rain && now < l.rain) rain = 'RAIN ' + this.clock_text(l.rain)
-        else if (l.rain && !l.dry) rain = 'RAIN'
-        else if (l.rain && now < l.dry) rain = 'RAIN ' + this.countdown(l.dry - now)
-        return { temp: l.temp ? String(l.temp) : '', rain: rain }
+        var l = this.config.local || {}
+        if (!l.temp || (l.until && get_unix_time() >= l.until)) return { temp: '', rain: '' }
+        var temp = String(l.temp)
+        if (l.sky && this.text_width(temp + ' ' + l.sky) <= this.pill_room) temp += ' ' + l.sky
+        return { temp: temp, rain: this.rain_text() }
     },
-    // Seconds until the rain pill's text changes (0: it won't).
-    rain_change: function () {
-        var l = this.config.local || {}, now = get_unix_time()
-        if (!l.rain) return 0
-        if (now < l.rain) return l.rain - now
-        return l.dry > now ? Math.min(this.countdown_change(l.dry - now), l.dry - now) : 0
+    pill_room: 70, // inside the 84 px pills: 84 - 2 * LINE_PAD, less 2 for error
+    // The spell falling now or next (null: none; undefined: not known).
+    next_rain: function () {
+        var list = (this.config.local || {}).rain, now = get_unix_time()
+        if (!list) return undefined
+        for (var i = 0; i < list.length; i++) {
+            if (list[i] && list[i].start && (!list[i].end || list[i].end > now)) return list[i]
+        }
+        return null
+    },
+    rain_text: function () {
+        var w = this.next_rain(), now = get_unix_time()
+        if (w === undefined) return ''
+        if (w === null) return 'NO RAIN'
+        var word = w.snow ? 'SNOW' : 'RAIN'
+        if (now < w.start) return word + ' ' + this.clock_text(w.start)
+        return w.end ? word + ' ' + this.countdown(w.end - now) : word
+    },
+    // Seconds until a weather pill's text changes (0: it won't): a spell starting, its countdown stepping
+    // or ending, or the report running out.
+    local_change: function () {
+        var l = this.config.local || {}, now = get_unix_time(), wait = 0
+        var soonest = function (s) { if (s > 0 && (wait === 0 || s < wait)) wait = s }
+        if (l.until) soonest(l.until - now)
+        var w = this.next_rain()
+        if (w && now < w.start) soonest(w.start - now)
+        else if (w && w.end > now) soonest(Math.min(this.countdown_change(w.end - now), w.end - now))
+        return wait
     },
     // Coarse on purpose, so the e-ink redraws rarely: whole hours (rounded up), then 10-minute steps in
     // the last hour. countdown_change says how many seconds until the text changes.
@@ -195,7 +196,8 @@ return {
         var w = 0
         for (var i = 0; i < s.length; i++) {
             var c = s.charAt(i)
-            w += c === ' ' ? 3.5 : c === '\u00b7' || c === 'I' ? 3.5 : c === '/' ? 5 : c === 'M' || c === 'W' ? 9.5 : 7.3
+            w += c === ' ' || c === '\u00b0' ? 3.5 : c === '\u00b7' || c === 'I' ? 3.5 : c === '/' || c === '-' ? 5
+                : c === 'M' || c === 'W' ? 9.5 : 7.3
         }
         return w
     },
@@ -234,8 +236,8 @@ return {
         if (stale > now) wait = Math.min(wait, stale - now)
         var ask = this.wx_next_ask()
         if (ask > now) wait = Math.min(wait, ask - now)
-        var rain = this.rain_change()
-        if (rain > 0) wait = Math.min(wait, rain)
+        var here = this.local_change()
+        if (here > 0) wait = Math.min(wait, here)
         stop_timer(this.node_name, 'tick')
         start_timer(this.node_name, 'tick', (wait + 1) * 1000)
     },

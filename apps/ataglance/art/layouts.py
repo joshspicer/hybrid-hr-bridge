@@ -32,10 +32,10 @@ WX_W = 2 * DATE_W + GAP                  # the joined pill spans row 1
 LINE_PAD = 6                             # the joined pill's one line, to its ends
 # Local weather beside the hub, in the band between the airport row and the card: rain on the left
 # ("RAIN 14:15"), the temperature on the right. (left, width); both centred on the hub's height.
-# Their centres mirror each other across the hub (58 and 182): the narrower temperature pill sat closer
-# to the hub when both had the same gap (photo, 2026-12-16).
+# The same size and mirrored across the hub, so the face stays symmetric whatever they say (photo,
+# 2026-12-16: a narrower temperature pill looked off-centre).
 RAIN_PILL, HUB_ROW = (16, 84), 108
-TEMP_PILL = (240 - (RAIN_PILL[0] + RAIN_PILL[1] // 2) - 28, 56)
+TEMP_PILL = (240 - RAIN_PILL[0] - RAIN_PILL[1], RAIN_PILL[1])
 CARD = (34, 150, 172, 44)                # left, top, width, height
 ICON, ICON_GAP, ICON_TOP = 20, 6, 206
 

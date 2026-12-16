@@ -105,13 +105,19 @@ Older faces skip names they don't know.
 
 ### Local rain and temperature
 
-The pills beside the hub replace the old umbrella icon. Left: "RAIN 14:15" when rain is due to start, then
-the time left once it has ("RAIN 2h", "RAIN 40m", in the event card's steps; "RAIN" with no end in the
-forecast), hidden when there's none in the next 12 hours. Right: the current temperature ("46°"). Both
-come from Open-Meteo (`WeatherService`): `minutely_15=precipitation` for 12 hours, rain being 0.1 mm or
-more in a 15-minute slot and stopping at the first dry half hour (`rainWindow`). The phone sends the start
-and stop as unix times in `config.local`, so the face counts down and hides the pill by itself. The weather
-is fetched at most every 30 minutes, when the face asks for an airport update or the phone refreshes it.
+Two pills beside the hub replace the old umbrella icon. They're the same size and mirrored across the hub,
+so the face stays symmetric whatever they say. Left: the next rain or snow, as the time it starts
+("RAIN 14:15", "SNOW 03:00"), then the time left once it has ("RAIN 2h", "RAIN 40m", in the event card's
+steps; "RAIN" with no end in the forecast), else "NO RAIN". Right: the temperature and sky ("43° CLOUDY"),
+just the temperature when both don't fit ("-12°").
+
+The data comes from Open-Meteo (`WeatherService`): `minutely_15=precipitation,snowfall` for 12 hours. A slot
+with 0.1 mm or more is wet, a spell ends at the first dry half hour, and it's snow when the snowfall is at
+least a third of the water (`rainWindows`). The phone sends up to three spells as unix times in
+`config.local` (apps/ataglance/README.md), so the face counts down and moves on to the next shower by
+itself. It also sends `until`, two to four hours after the fetch: if no newer report has come by then (the
+phone was away), both pills hide rather than show old weather. The weather is fetched at most every 30
+minutes, when the face asks for an airport update or the phone refreshes it.
 
 ### Airport weather
 
