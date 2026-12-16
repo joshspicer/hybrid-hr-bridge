@@ -18,8 +18,10 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
     }
 
     var authorizationStatus: CLAuthorizationStatus { manager.authorizationStatus }
-    /// The last report fetched, without fetching (for the watchface's rain icon).
+    /// The last report fetched, without fetching (for the watchface's temperature pill).
     var lastReport: WeatherReport? { cached?.report }
+    /// When rain starts and stops in the next 12 hours, from the last fetch (the watchface's rain pill).
+    private(set) var lastRain: RainWindow?
 
     func requestPermission() { manager.requestWhenInUseAuthorization() }
 
@@ -28,8 +30,9 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
         if !refresh, let cached, Date().timeIntervalSince(cached.at) < 1800 { return cached.report }
         guard let location = await currentLocation() else { return cached?.report }
         do {
-            let report = try await fetch(location)
+            let (report, rain) = try await fetch(location)
             cached = (report, Date())
+            lastRain = rain
             return report
         } catch {
             log.warning("Weather", "fetch failed: \(error.localizedDescription)")
@@ -80,11 +83,14 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
             let temperature_2m_max: [Double]; let temperature_2m_min: [Double]
             let precipitation_probability_max: [Int?]?
         }
+        struct Minutely: Decodable { let time: [String]; let precipitation: [Double?] }
         let current: Current
         let daily: Daily
+        let minutely_15: Minutely?    // 15-minute slots from the current one, local times ("2026-12-16T14:15")
+        let utc_offset_seconds: Int?
     }
 
-    private func fetch(_ location: CLLocation) async throws -> WeatherReport {
+    private func fetch(_ location: CLLocation) async throws -> (WeatherReport, RainWindow?) {
         let lat = (location.coordinate.latitude * 100).rounded() / 100
         let lon = (location.coordinate.longitude * 100).rounded() / 100
         var c = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
@@ -92,6 +98,7 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
             .init(name: "latitude", value: "\(lat)"), .init(name: "longitude", value: "\(lon)"),
             .init(name: "current", value: "temperature_2m,weather_code,is_day,uv_index"),
             .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
+            .init(name: "minutely_15", value: "precipitation"), .init(name: "forecast_minutely_15", value: "48"),
             .init(name: "timezone", value: "auto"), .init(name: "forecast_days", value: "4"),
             .init(name: "temperature_unit", value: useFahrenheit ? "fahrenheit" : "celsius"),
         ]
@@ -110,13 +117,34 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
                          high: Int(r.daily.temperature_2m_max[i].rounded()), low: Int(r.daily.temperature_2m_min[i].rounded()))
         }
         let condition = Self.condition(wmo: r.current.weather_code, night: isNight)
-        return WeatherReport(
+        let slotTime = DateFormatter()
+        slotTime.locale = Locale(identifier: "en_US_POSIX")
+        slotTime.timeZone = TimeZone(secondsFromGMT: r.utc_offset_seconds ?? 0)
+        slotTime.dateFormat = "yyyy-MM-dd'T'HH:mm"
+        let slots = r.minutely_15.map { m in
+            zip(m.time, m.precipitation).compactMap { t, mm in slotTime.date(from: t).map { (start: $0, mm: mm ?? 0) } }
+        } ?? []
+        let report = WeatherReport(
             location: city, temperature: Int(r.current.temperature_2m.rounded()),
             high: Int((r.daily.temperature_2m_max.first ?? r.current.temperature_2m).rounded()),
             low: Int((r.daily.temperature_2m_min.first ?? r.current.temperature_2m).rounded()),
             condition: condition, conditionText: Self.text(wmo: r.current.weather_code),
             rainChance: (r.daily.precipitation_probability_max?.first ?? nil) ?? 0,
             uvIndex: Int((r.current.uv_index ?? 0).rounded()), celsius: !useFahrenheit, forecast: forecast)
+        return (report, Self.rainWindow(slots, now: Date()))
+    }
+
+    /// When rain starts and stops in Open-Meteo's 15-minute precipitation (mm per slot; `minutely_15`,
+    /// checked against the live API 2026-12-16). Rain is 0.1 mm or more in a slot, its smallest step; it has
+    /// stopped at the first half hour without any, so one dry slot in a shower doesn't end it. nil: no rain
+    /// in the forecast. `end` nil: still raining at the end of it. Slots already over are skipped.
+    nonisolated static func rainWindow(_ slots: [(start: Date, mm: Double)], now: Date) -> RainWindow? {
+        let ahead = slots.filter { $0.start.addingTimeInterval(900) > now }
+        guard let first = ahead.firstIndex(where: { $0.mm >= 0.1 }) else { return nil }
+        let end = ahead.indices.dropFirst(first + 1).first { j in
+            ahead[j].mm < 0.1 && (j + 1 == ahead.count || ahead[j + 1].mm < 0.1)
+        }
+        return RainWindow(start: ahead[first].start, end: end.map { ahead[$0].start })
     }
 
     /// WMO weather interpretation code → watch icon.
@@ -146,3 +174,6 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
         }
     }
 }
+
+/// Rain in the next 12 hours: when it starts (now or earlier if it's raining) and stops (nil: not in the forecast).
+nonisolated struct RainWindow: Equatable, Sendable { var start: Date; var end: Date? }

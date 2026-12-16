@@ -14,11 +14,13 @@
 //               the first that hasn't started and moves on by itself when it starts, so it stays right
 //               even if the phone doesn't wake up for hours.
 //   hour24      true for 14:30, false for 2:30 (the phone's setting)
-//   icons       ["alarm", "focus", "rain", "phone_low"]: shown in that order; unknown names are skipped,
+//   icons       ["alarm", "focus", "phone_low"]: shown in that order; unknown names are skipped,
 //               so a newer phone app can't break an older face. The watch adds "no_phone" itself.
 //   wx          airport weather: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
 //               ceil: "OVC008" (or the visibility, "2SM", when that's what makes it IFR; "" for none),
 //               xw: "16R X5G7" (best runway and crosswind), poll: seconds between asks for new weather }
+//   local       local weather beside the hub: { temp: "46°", rain: unix seconds rain starts (0: none in the
+//               next 12 hours), dry: unix seconds it stops (0: not in the forecast) }
 //   tz2         second time zone for the hour pill: { label: "LON", offset: seconds east of UTC, until:
 //               unix seconds of its next offset change, next: the offset after it }, so the face stays right
 //               across a DST change without the phone. None, or label "Z": UTC ("14Z").
@@ -33,10 +35,10 @@ return {
     config: {},
     last_drawn: '',
     last_hour: -1,
-    icon_images: { alarm: 'icAlarm', focus: 'icFocus', rain: 'icRain', phone_low: 'icPhoneLow', no_phone: 'icNoPhone' },
+    icon_images: { alarm: 'icAlarm', focus: 'icFocus', phone_low: 'icPhoneLow', no_phone: 'icNoPhone' },
     days: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
     // Frames app.js can hide by naming the blank image of the same size (art/layouts.py HIDEABLE).
-    frames: { wx: '150x24', cat: '56x24', xw: '88x24', card: '172x44' },
+    frames: { wx: '150x24', rain: '84x24', temp: '56x24', card: '172x44' },
     frame: function (kind, size, shown) { return (shown ? kind : 'blank') + size },
 
     handler: function (event, response) {
@@ -78,17 +80,38 @@ return {
     next_event_lines: function () {
         var e = this.next_event()
         if (!e) return { shown: false, when: ' ', title: ' ' }
-        var local = e.start + this.offset_seconds()
-        var minutes = Math.floor(local / 60) % 1440
-        var h = Math.floor(minutes / 60)
-        var m = minutes % 60
-        if (this.config.hour24 === false) h = (h + 11) % 12 + 1
-        var day = Math.floor(local / 86400)
+        var day = Math.floor((e.start + this.offset_seconds()) / 86400)
         var today = Math.floor((get_unix_time() + this.offset_seconds()) / 86400)
-        var time = localization_snprintf(this.config.hour24 === false ? '%d:%02d' : '%02d:%02d', h, m)
+        var time = this.clock_text(e.start)
         var when = day === today ? time + ' in ' + this.countdown(e.start - get_unix_time())
             : this.weekday(day) + ' ' + time
         return { shown: true, when: when, title: this.clip(e.title || 'Event', this.title_chars) }
+    },
+    // "14:30", or "2:30" with hour24 off: the local time of unix seconds t.
+    clock_text: function (t) {
+        var minutes = Math.floor((t + this.offset_seconds()) / 60) % 1440
+        var h = Math.floor(minutes / 60), m = minutes % 60
+        if (this.config.hour24 === false) h = (h + 11) % 12 + 1
+        return localization_snprintf(this.config.hour24 === false ? '%d:%02d' : '%02d:%02d', h, m)
+    },
+    // Local weather beside the hub (config.local): the temperature, and rain as the time it starts
+    // ("RAIN 14:15") or, once it has, the time left in the event card's steps ("RAIN 2h", "RAIN 40m"; just
+    // "RAIN" with no end in the forecast). The phone sends the times, so this runs on with the phone away;
+    // the rain pill hides when there's none in the forecast or it has stopped.
+    local_lines: function () {
+        var l = this.config.local || {}, now = get_unix_time()
+        var rain = ''
+        if (l.rain && now < l.rain) rain = 'RAIN ' + this.clock_text(l.rain)
+        else if (l.rain && !l.dry) rain = 'RAIN'
+        else if (l.rain && now < l.dry) rain = 'RAIN ' + this.countdown(l.dry - now)
+        return { temp: l.temp ? String(l.temp) : '', rain: rain }
+    },
+    // Seconds until the rain pill's text changes (0: it won't).
+    rain_change: function () {
+        var l = this.config.local || {}, now = get_unix_time()
+        if (!l.rain) return 0
+        if (now < l.rain) return l.rain - now
+        return l.dry > now ? Math.min(this.countdown_change(l.dry - now), l.dry - now) : 0
     },
     // Coarse on purpose, so the e-ink redraws rarely: whole hours (rounded up), then 10-minute steps in
     // the last hour. countdown_change says how many seconds until the text changes.
@@ -141,14 +164,13 @@ return {
         var wx = this.config.wx
         return wx && wx.obs ? Number(wx.obs) + this.wx_max_age : 0
     },
-    // { shown, line, cat, xw }: line is the joined pill; cat and xw the split pills (the best runway and
-    // crosswind, else the wind). Out of date, both read "KPAE -" until the phone sends a new report.
+    // { shown, line }: the airport pill. Out of date it reads "KPAE -" until the phone sends a new report.
     wx_lines: function () {
         var wx = this.config.wx
-        if (!wx || !wx.apt) return { shown: false, line: ' ', cat: ' ', xw: ' ' }
-        if (!wx.cat) return { shown: true, line: 'NO DATA', cat: '--', xw: 'NO DATA' }
-        if (get_unix_time() >= this.wx_stale_at()) return { shown: true, line: wx.apt + ' -', cat: String(wx.apt), xw: '-' }
-        return { shown: true, line: this.wx_line(wx), cat: String(wx.cat), xw: String(wx.xw || wx.wind || ' ') }
+        if (!wx || !wx.apt) return { shown: false, line: ' ' }
+        if (!wx.cat) return { shown: true, line: 'NO DATA' }
+        if (get_unix_time() >= this.wx_stale_at()) return { shown: true, line: wx.apt + ' -' }
+        return { shown: true, line: this.wx_line(wx) }
     },
     // "VFR · BKN045 · 27008": category, ceiling, wind, as many as fit. When they don't, VFR drops the ceiling
     // first (it rarely matters then) and anything else drops the wind (the ceiling is why it isn't VFR).
@@ -212,6 +234,8 @@ return {
         if (stale > now) wait = Math.min(wait, stale - now)
         var ask = this.wx_next_ask()
         if (ask > now) wait = Math.min(wait, ask - now)
+        var rain = this.rain_change()
+        if (rain > 0) wait = Math.min(wait, rain)
         stop_timer(this.node_name, 'tick')
         start_timer(this.node_name, 'tick', (wait + 1) * 1000)
     },
@@ -219,19 +243,20 @@ return {
         var icons = this.icons()
         var lines = this.next_event_lines()
         var wx = this.wx_lines()
+        var here = this.local_lines()
         var f = this.frames
         var info = {
             json_file: 'face_' + icons.length,
             date: this.date_text(),
             utc: this.zone_text(),
-            wx_line: wx.line, // joined pill
-            cat2: wx.cat, // split pills
-            xw2: wx.xw,
+            wx_line: wx.line,
+            rain: here.rain || ' ',
+            temp: here.temp || ' ',
             when: lines.when,
             title: lines.title,
             f_wx: this.frame('pill', f.wx, wx.shown),
-            f_cat: this.frame('pill', f.cat, wx.shown),
-            f_xw: this.frame('pill', f.xw, wx.shown),
+            f_rain: this.frame('pill', f.rain, here.rain !== ''),
+            f_temp: this.frame('pill', f.temp, here.temp !== ''),
             f_card: this.frame('card', f.card, lines.shown)
         }
         for (var i = 0; i < icons.length; i++) info['ic' + i] = icons[i]

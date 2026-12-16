@@ -22,7 +22,7 @@ import sys
 
 HERE = os.path.dirname(__file__)
 
-VARIANTS = {"joined": ("ataGlance", "At a Glance"), "split": ("ataGlanceSplit", "At a Glance Split")}
+VARIANTS = {"joined": ("ataGlance", "At a Glance")}  # one design now (Split, 2026-12, was dropped)
 
 PILL_H, GAP, PPEM, PAD = 24, 6, 13, 9    # PAD: text to a pill's rounded end
 TEXT_DY = -3                             # moves all text down (px), from the calibration face
@@ -30,14 +30,16 @@ ROW1, ROW2 = 32, 62                      # rows end at 56 and 86, clear of the h
 DATE_W = 72                              # two equal pills, so their gap sits on the 12–6 line
 WX_W = 2 * DATE_W + GAP                  # the joined pill spans row 1
 LINE_PAD = 6                             # the joined pill's one line, to its ends
-SPLIT = [("cat2", 56), ("xw2", 88)]      # spans row 1 too; fits "16R X15G25"
+# Local weather beside the hub, in the band between the airport row and the card: rain on the left
+# ("RAIN 14:15"), the temperature on the right. (left, width); both centred on the hub's height.
+RAIN_PILL, TEMP_PILL, HUB_ROW = (16, 84), (140, 56), 108  # 20 px clear of the hub each side
 CARD = (34, 150, 172, 44)                # left, top, width, height
 ICON, ICON_GAP, ICON_TOP = 20, 6, 206
 
 # Frames app.js can hide: info key → (kind, width, height). Hidden means the same-size "blank" image.
 # app.js names these too (`frames`); keep the two in step.
-HIDEABLE = {"f_wx": ("pill", WX_W, PILL_H), "f_cat": ("pill", 56, PILL_H), "f_xw": ("pill", 88, PILL_H),
-            "f_card": ("card", CARD[2], CARD[3])}
+HIDEABLE = {"f_wx": ("pill", WX_W, PILL_H), "f_rain": ("pill", RAIN_PILL[1], PILL_H),
+            "f_temp": ("pill", TEMP_PILL[1], PILL_H), "f_card": ("card", CARD[2], CARD[3])}
 RADIUS = {"pill": PILL_H // 2, "card": 9}
 
 
@@ -84,14 +86,14 @@ class Face:
 def face(icon_count, variant):
     f = Face()
     f.pills([("date", DATE_W), ("utc", DATE_W)], ROW1, lambda key, w: frame("pill", w, PILL_H))
-    if variant == "joined":
-        # One centred line, "VFR · BKN045 · 27008"; app.js wx_line picks what fits. The text is ~10 px tall,
-        # so it can come nearer the rounded ends than PAD: LINE_PAD gives it 138 px.
-        left = 120 - WX_W // 2
-        f.image("#f_wx", left, ROW2, WX_W, PILL_H)
-        f.texts(left + LINE_PAD, ROW2, WX_W - 2 * LINE_PAD, PILL_H, [("wx_line", PPEM)])
-    else:
-        f.pills(SPLIT, ROW2, lambda key, w: "#f_" + key[:-1])
+    # One centred line, "VFR · BKN045 · 27008"; app.js wx_line picks what fits. The text is ~10 px tall,
+    # so it can come nearer the rounded ends than PAD: LINE_PAD gives it 138 px.
+    left = 120 - WX_W // 2
+    f.image("#f_wx", left, ROW2, WX_W, PILL_H)
+    f.texts(left + LINE_PAD, ROW2, WX_W - 2 * LINE_PAD, PILL_H, [("wx_line", PPEM)])
+    for key, (left, w) in [("rain", RAIN_PILL), ("temp", TEMP_PILL)]:
+        f.image("#f_" + key, left, HUB_ROW, w, PILL_H)
+        f.texts(left + LINE_PAD, HUB_ROW, w - 2 * LINE_PAD, PILL_H, [(key, PPEM)])
     left, top, w, h = CARD
     f.image("#f_card", left, top, w, h)
     f.texts(left, top, w, h, [("when", 12), ("title", 14)])

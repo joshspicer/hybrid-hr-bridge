@@ -35,15 +35,6 @@ icon("icFocus") { c in
     c.setBlendMode(.clear)
     c.addEllipse(in: CGRect(x: 26, y: 0, width: 56, height: 56)); c.fillPath()
 }
-// Umbrella (rain likely today).
-icon("icRain") { c in
-    c.move(to: CGPoint(x: 4, y: 40))
-    c.addArc(center: CGPoint(x: 40, y: 40), radius: 36, startAngle: .pi, endAngle: 0, clockwise: false)
-    c.closePath(); c.fillPath()
-    c.setLineWidth(8)
-    c.move(to: CGPoint(x: 40, y: 40)); c.addLine(to: CGPoint(x: 40, y: 66))
-    c.addArc(center: CGPoint(x: 31, y: 66), radius: 9, startAngle: 0, endAngle: .pi, clockwise: false); c.strokePath()
-}
 // Phone with a low battery bar.
 icon("icPhoneLow") { c in
     c.setLineWidth(7)

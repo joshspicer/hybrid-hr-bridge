@@ -13,9 +13,10 @@ nonisolated enum WatchFace { // constant data and bundle lookups, used from noni
     /// a face only carries its own layouts. All read the same `customWatchFace._.config.*` keys, which the
     /// watch hands to whichever face is showing, so switching designs needs nothing resent.
     static let designs: [(name: String, title: String, summary: String)] = [
-        ("ataGlance", "At a Glance", "Flight category and runway joined in one pill."),
-        ("ataGlanceSplit", "At a Glance Split", "Flight category and runway in two pills."),
+        ("ataGlance", "At a Glance", "Date, UTC hour, airport weather, rain and temperature, next event."),
     ]
+    /// Designs this app no longer ships; `updateFaceIfOutdated` takes them off the watch.
+    static let retired = ["ataGlanceSplit"]
     static let name = designs[0].name
     static func isOurs(_ app: String) -> Bool { designs.contains { $0.name == app } }
     static func bundled(_ name: String) -> Data? {
@@ -30,7 +31,6 @@ nonisolated enum WatchFace { // constant data and bundle lookups, used from noni
     static let iconRules: [(name: String, title: String, symbol: String)] = [
         ("alarm", "An alarm is set on the watch", "alarm"),
         ("focus", "A Focus is on (set up in Settings ▸ Focus)", "moon.fill"),
-        ("rain", "Rain is likely today (50% or more)", "umbrella.fill"),
         ("phone_low", "iPhone battery is below 20%", "iphone.gen3"),
         ("no_phone", "The watch can't reach this app (shown by the watch itself)", "iphone.slash"),
     ]
@@ -45,7 +45,6 @@ extension AppModel {
         var icons: [String] = []
         if settings.alarms.contains(where: \.enabled), !settings.alarmsPendingSync { icons.append("alarm") }
         if settings.focusActive { icons.append("focus") }
-        if let report = services.weather.lastReport, settings.weatherEnabled, report.rainChance >= 50 { icons.append("rain") }
         let device = UIDevice.current
         if device.isBatteryMonitoringEnabled, device.batteryLevel >= 0, device.batteryLevel < 0.2, device.batteryState == .unplugged {
             icons.append("phone_low")
@@ -62,6 +61,7 @@ extension AppModel {
             "customWatchFace._.config.utc_offset": TimeZone.current.secondsFromGMT() / 60,
             "customWatchFace._.config.hour24": !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a"),
             "customWatchFace._.config.wx": aviationWatchStatus(),
+            "customWatchFace._.config.local": localWeatherStatus(),
             "customWatchFace._.config.tz2": SecondZone.status(settings.secondZone, custom: settings.secondZoneLabel),
         ]
         // Sorted JSON, so nested dictionaries compare the same every time.
@@ -80,6 +80,13 @@ extension AppModel {
     /// After an app update, replaces each installed design with its bundled build (on connect). The face's
     /// settings live on the phone and are sent again right after, so nothing is lost.
     func updateFaceIfOutdated() async {
+        // A retired design (At a Glance Split, 2026-12) comes off the watch, which has little room for apps
+        // (docs/IPHONE_INTEGRATION.md). Nothing is lost: a face's settings live in this app.
+        for app in apps.filter({ WatchFace.retired.contains($0.name) }) {
+            if settings.selectedWatchface == app.name { await useAtAGlanceFace() }
+            log.info("Face", "removing \(app.name): this app no longer includes it")
+            await uninstall(app)
+        }
         for app in apps where WatchFace.isOurs(app.name) && settings.faceBuilds[app.name] != WatchFace.build(of: app.name) {
             log.info("Face", "updating \(app.name)")
             do {
@@ -113,6 +120,18 @@ extension AppModel {
         try await install(data)
         settings.faceBuilds[name] = WatchFace.build(of: name)
         lastFaceStatus = "" // a reinstalled face starts from its defaults
+    }
+
+    /// The face's `local` value: the temperature and the next rain (WeatherService.rainWindow) as unix
+    /// seconds, so the face counts down by itself. Empty with weather off or nothing fetched yet.
+    func localWeatherStatus() -> [String: Any] {
+        guard settings.weatherEnabled, let report = services.weather.lastReport else { return [:] }
+        var out: [String: Any] = ["temp": "\(report.temperature)°"]
+        if let rain = services.weather.lastRain {
+            out["rain"] = Int(rain.start.timeIntervalSince1970)
+            out["dry"] = rain.end.map { Int($0.timeIntervalSince1970) } ?? 0
+        }
+        return out
     }
 
     /// Sends the faces everything fresh: a new airport report (if one could be out), the calendar and the

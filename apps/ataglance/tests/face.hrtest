@@ -126,3 +126,27 @@ expect hands 225.5 187
 # UTC again.
 config tz2={"label":"Z","offset":0}
 expect text "10Z"
+# Local weather beside the hub (10:31 UTC now): the temperature, and rain as the time it starts…
+config utc_offset=0 local={"temp":"46°","rain":1797418800,"dry":1797426900}
+expect text "46°"
+expect image pill56x24
+expect image pill84x24
+expect text "RAIN 11:00"
+# …then, once it's raining, the time left in the card's steps (11:01; it stops at 13:15)…
+wait 30m
+expect text "RAIN 3h"
+wait 90m
+expect text "RAIN 50m"
+# …and the pill hides when it has stopped (no phone needed).
+wait 45m
+expect image blank84x24
+expect no-text "RAIN"
+# Raining with no end in the forecast.
+config local={"temp":"44°","rain":1797420000,"dry":0}
+expect text "RAIN"
+# No rain in the forecast: only the temperature. Weather off: neither pill.
+config local={"temp":"51°"}
+expect image blank84x24
+expect text "51°"
+config local={}
+expect image blank56x24

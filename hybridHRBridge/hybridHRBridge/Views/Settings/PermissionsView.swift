@@ -184,7 +184,7 @@ enum Permission: CaseIterable {
         case .notifications: "Shortcut prompts and alerts"
         case .calendar: "Next event on the watchface"
         case .focus: "Moon on the watchface while a Focus is on"
-        case .location: "Weather and the rain icon"
+        case .location: "Weather, and the face's rain and temperature"
         case .music: "Music controls on the watch"
         case .health: "Saving steps, heart rate and workouts"
         case .alarms: "Backup alarms on this iPhone"

@@ -67,10 +67,11 @@ which is meant for messaging apps.
 ## Watchface: At a Glance
 
 `apps/ataglance` shows pills for the date and the UTC hour, then an airport's flight category, ceiling and
-wind, a two-line card with the next calendar event, and a row of status icons. It comes in designs
-(`WatchFace.designs`: "At a Glance" has one airport pill, "At a Glance Split" has category and runway pills),
-each its own watch app so each stays small; all read the same config, so switching needs nothing resent.
-They're bundled in the app and installed from Apps ▸ Included Watchface (`AppModel+WatchFace.swift`).
+wind, local rain (left of the hub) and temperature (right), a two-line card with the next calendar event,
+and a row of status icons. It's bundled in the app and installed from Apps ▸ Included Watchface
+(`AppModel+WatchFace.swift`). `WatchFace.designs` can hold more than one design, each its own watch app;
+"At a Glance Split" (category and runway in two pills) was dropped on 2026-12-16 and the app takes it off
+the watch on connect (`WatchFace.retired`).
 
 The phone sends everything again (`refreshFaceData`) when a design is selected (a face starts from its
 defaults), on pull to refresh on the Dashboard or Apps tab, and when you flick your wrist: the face spins
@@ -102,13 +103,22 @@ To add an icon:
 
 Older faces skip names they don't know.
 
+### Local rain and temperature
+
+The pills beside the hub replace the old umbrella icon. Left: "RAIN 14:15" when rain is due to start, then
+the time left once it has ("RAIN 2h", "RAIN 40m", in the event card's steps; "RAIN" with no end in the
+forecast), hidden when there's none in the next 12 hours. Right: the current temperature ("46°"). Both
+come from Open-Meteo (`WeatherService`): `minutely_15=precipitation` for 12 hours, rain being 0.1 mm or
+more in a 15-minute slot and stopping at the first dry half hour (`rainWindow`). The phone sends the start
+and stop as unix times in `config.local`, so the face counts down and hides the pill by itself. The weather
+is fetched at most every 30 minutes, when the face asks for an airport update or the phone refreshes it.
+
 ### Airport weather
 
 The face's flight pill shows category · ceiling · wind ("MVFR · OVC015 · 18012"). The ceiling is the METAR
 layer, or the visibility ("2SM") when that alone keeps the airport below VFR. The watch can't measure text,
 so `wx_line` in `app.js` estimates widths from glyph sizes measured on the real face. When the line doesn't
-fit, VFR drops the ceiling and anything else drops the wind. The Split design keeps the category and the best
-runway with its crosswind ("16R X5G7"), or the wind when it's variable or calm. A report more than 55 minutes
+fit, VFR drops the ceiling and anything else drops the wind. A report more than 55 minutes
 old shows the airport and "-" ("KPAE -"), decided on the watch. Set it up in Apps ▸ Included Watchface ▸ Airport Weather: the airport (default KPAE; "PAE" becomes
 "KPAE"), how often to check, and Refresh Now. The screen also shows the ceiling, the wind and the raw METAR.
 

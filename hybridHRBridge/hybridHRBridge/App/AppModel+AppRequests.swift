@@ -26,6 +26,11 @@ extension AppModel {
             // The face gets only what changed (updateWatchFace dedupes), so an ask with nothing new is silent.
             await reply(req, [:])
             if settings.aviation.enabled { await refreshAviationWeather(force: aviationFetchWorthwhile) }
+            // Local weather rides along (cached for 30 minutes), for the face's rain and temperature pills.
+            if settings.weatherEnabled, faceInstalled {
+                _ = await services.weather.currentReport()
+                await updateWatchFace()
+            }
         case "shortcut_run":
             await runButtonShortcut(app: json["app"] as? String ?? "", request: req)
         case "log":

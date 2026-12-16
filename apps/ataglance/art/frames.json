@@ -21,8 +21,8 @@
   "blank": true
  },
  {
-  "name": "blank88x24",
-  "w": 88,
+  "name": "blank84x24",
+  "w": 84,
   "h": 24,
   "r": 0,
   "blank": true
@@ -56,8 +56,8 @@
   "blank": false
  },
  {
-  "name": "pill88x24",
-  "w": 88,
+  "name": "pill84x24",
+  "w": 84,
   "h": 24,
   "r": 12,
   "blank": false
