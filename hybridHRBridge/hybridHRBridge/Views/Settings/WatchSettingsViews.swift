@@ -178,6 +178,7 @@ struct NotificationSettings: View {
             }
         }
         .navigationTitle("Notifications")
+        .onAppear { model.refreshNotificationsShared() }
     }
 }
 

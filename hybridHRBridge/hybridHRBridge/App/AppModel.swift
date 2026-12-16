@@ -71,8 +71,7 @@ final class AppModel {
     var ringingPhoneAlarm: RingingAlarm?
     /// Notifications this app put on the watch this session (sendTestNotification, sendNotification), to clear them.
     var sentNotificationIDs: [UInt32] = []
-    /// Whether iOS shares its notifications with the watch (ANCS); nil until known. BLECentral.connectOptions.
-    var notificationsShared: Bool?
+    var notificationsShared: Bool? // iOS shares notifications with the watch (ANCS); nil = unknown. See BLECentral.connectOptions
     var activityRevision = 0
 
     let activity = ActivityStore()
@@ -174,7 +173,6 @@ final class AppModel {
                 let ble = try await bluetooth().connect(known.id, timeout: waitForWatch ? nil : 25)
                 bleTransport = ble
                 transport = ble
-                notificationsShared = central?.ancsAuthorized(known.id)
                 key = KeyStore.key(for: known.id)
                 if key == nil { log.warning("App", "no key stored for this watch — connecting unauthenticated") }
             }
@@ -293,7 +291,11 @@ final class AppModel {
         if let b = config?.battery?.percentage { battery = b } else { battery = try? await w.readBattery() }
     }
 
+    /// Re-reads ANCS sharing: after authenticating (the link is encrypted by then) and on the Notifications screen.
+    func refreshNotificationsShared() { notificationsShared = settings.knownWatch.flatMap { $0.isDemo ? nil : central?.ancsAuthorized($0.id) } }
+
     private func afterConnect() async {
+        refreshNotificationsShared()
         guard authenticated else {
             show("Connected without authentication — set the watch key for activity, time and settings.", error: true)
             return
