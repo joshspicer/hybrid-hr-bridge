@@ -41,6 +41,13 @@ icon("icPhoneLow") { c in
     c.addPath(CGPath(roundedRect: CGRect(x: 20, y: 6, width: 40, height: 68), cornerWidth: 8, cornerHeight: 8, transform: nil)); c.strokePath()
     c.fill(CGRect(x: 30, y: 56, width: 20, height: 9))
 }
+// Watch with a low battery bar: a round case with strap stubs, like the phone icon's bar.
+icon("icWatchLow") { c in
+    c.fill(CGRect(x: 29, y: 2, width: 22, height: 14)); c.fill(CGRect(x: 29, y: 64, width: 22, height: 14))
+    c.setLineWidth(7)
+    c.strokeEllipse(in: CGRect(x: 13, y: 13, width: 54, height: 54))
+    c.fill(CGRect(x: 30, y: 46, width: 20, height: 9))
+}
 // Phone not connected: a phone with a slash.
 icon("icNoPhone") { c in
     c.setLineWidth(7)

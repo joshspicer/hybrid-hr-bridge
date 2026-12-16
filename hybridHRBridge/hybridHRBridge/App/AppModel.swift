@@ -329,7 +329,7 @@ final class AppModel {
     private func handle(_ event: WatchEvent) async {
         switch event {
         case .heartRate(let bpm): heartRateReading(bpm)
-        case .battery(let pct): battery = pct
+        case .battery(let pct): battery = pct; await updateWatchFace() // the face's low-battery icon
         case .heartbeat: break
         case .music(let cmd): services.music.handle(cmd)
         case .request(let req):

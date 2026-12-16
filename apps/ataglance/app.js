@@ -13,7 +13,7 @@ return {
     config: {},
     last_drawn: '',
     last_hour: -1,
-    icon_images: { alarm: 'icAlarm', focus: 'icFocus', phone_low: 'icPhoneLow', no_phone: 'icNoPhone' },
+    icon_images: { alarm: 'icAlarm', focus: 'icFocus', phone_low: 'icPhoneLow', watch_low: 'icWatchLow', no_phone: 'icNoPhone' },
     days: ['SUN', 'MON', 'TUE', 'WED', 'THU', 'FRI', 'SAT'],
     // Frames app.js can hide by naming the blank image of the same size (art/layouts.py HIDEABLE).
     frames: { wx: '150x24', rain: '84x24', temp: '84x24', card: '172x44' },

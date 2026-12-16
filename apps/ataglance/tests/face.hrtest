@@ -22,6 +22,11 @@ expect text "6:30 in 30m"
 config hour24=true
 expect image icAlarm
 expect image icFocus
+# Low batteries: the phone's and the watch's, in that order.
+config icons=["phone_low","watch_low"]
+expect image icPhoneLow
+expect image icWatchLow
+config icons=["alarm","focus","sparkles"]
 # The countdown steps down every 10 minutes in the last hour.
 wait 11m
 expect text "06:30 in 20m"

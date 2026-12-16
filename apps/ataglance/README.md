@@ -16,7 +16,7 @@ HybridHRWatchfaceFactory and its start_app push). Keys:
               the first that hasn't started and moves on by itself when it starts, so it stays right
               even if the phone doesn't wake up for hours.
   hour24      true for 14:30, false for 2:30 (the phone's setting)
-  icons       ["alarm", "focus", "phone_low"]: shown in that order; unknown names are skipped,
+  icons       ["alarm", "focus", "phone_low", "watch_low"]: shown in that order; unknown names are skipped,
               so a newer phone app can't break an older face. The watch adds "no_phone" itself.
   wx          airport weather: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
               ceil: "OVC008" (or the visibility, "2SM", when that's what makes it IFR; "" for none),

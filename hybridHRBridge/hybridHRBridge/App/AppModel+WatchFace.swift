@@ -32,6 +32,7 @@ nonisolated enum WatchFace { // constant data and bundle lookups, used from noni
         ("alarm", "An alarm is set on the watch", "alarm"),
         ("focus", "A Focus is on (set up in Settings ▸ Focus)", "moon.fill"),
         ("phone_low", "iPhone battery is below 20%", "iphone.gen3"),
+        ("watch_low", "Watch battery is below 20%", "applewatch"),
         ("no_phone", "The watch can't reach this app (shown by the watch itself)", "iphone.slash"),
     ]
 }
@@ -49,6 +50,7 @@ extension AppModel {
         if device.isBatteryMonitoringEnabled, device.batteryLevel >= 0, device.batteryLevel < 0.2, device.batteryState == .unplugged {
             icons.append("phone_low")
         }
+        if let watch = battery, watch < 20 { icons.append("watch_low") } // read on connect and when the watch reports it
         return icons
     }
 
