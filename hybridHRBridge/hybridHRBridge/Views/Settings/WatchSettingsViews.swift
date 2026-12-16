@@ -65,10 +65,14 @@ struct ButtonSettings: View {
         return !model.apps.contains { $0.name == name }
     }
 
-    private var choices: [String] {
+    /// Installed apps, then the stock ones, then the button's current app, so the menu always shows what's set.
+    private func choices(current: String) -> [String] {
         var names = model.apps.filter { !$0.isWatchface && ShortcutButtons.slot(of: $0.name) == nil }.map(\.name)
         for stock in ["launcherApp", "notificationsPanelApp", "weatherApp", "commuteApp", "musicApp", "stopwatchApp", "timerApp", "wellnessApp", "ringPhoneApp"]
             where !names.contains(stock) { names.append(stock) }
+        if !names.contains(current), ShortcutButtons.slot(of: current) == nil, !ButtonLayout.faceActions.contains(current) {
+            names.append(current)
+        }
         return names
     }
 
@@ -79,7 +83,7 @@ struct ButtonSettings: View {
             Label("Refresh Face", systemImage: "arrow.clockwise").tag("faceRefresh")
             Label("Second Time Zone on Hands", systemImage: "globe").tag("faceZone")
             Divider()
-            ForEach(choices, id: \.self) { name in
+            ForEach(choices(current: value.wrappedValue), id: \.self) { name in
                 let missing = isMissing(name)
                 Text(WatchAppName.display(name) + (missing ? " (not installed)" : "")).tag(name)
             }
