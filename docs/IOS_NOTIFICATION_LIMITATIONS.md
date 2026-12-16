@@ -1,6 +1,20 @@
 # iOS Notification Architecture for Fossil Hybrid HR
 
-## Update (2026-12-15): a likely cause, to confirm on hardware
+## Update (2026-12-16): tested on hardware, still not working
+
+- **The watch shows notifications sent through Fossil's protocol.** Send a Test Notification appears on the
+  watch (NOTIFICATION_PLAY, package "generic"), so the display, the filters' "generic" entry and the
+  watch's alerting work, even with the built-in Notifications app gone.
+- **iPhone apps' notifications still don't appear**, with Share System Notifications on and the apps chosen
+  in Notifications ▸ Apps (filters keyed by CRC32 of the bundle ID). So either the watch doesn't match ANCS
+  app identifiers that way, or its ANCS client isn't reading iOS at all.
+- The app now connects with `CBConnectPeripheralOptionRequiresANCS` and shows `ancsAuthorized` on the
+  Notifications screen (`BLECentral.connectOptions`).
+- **Next:** an HCI trace (PacketLogger, [docs/LOGGING.md](LOGGING.md)) while a text arrives. If the watch
+  never subscribes to ANCS's Notification Source, its ANCS client is off. If it subscribes and asks for the
+  notification's attributes, ANCS works and the allow list is what's wrong.
+
+## Update (2026-12-15): a likely cause (since tested: see above)
 
 - **ANCS is the watch's job.** The watch reads ANCS from the iPhone, so it never had to *expose* an ANCS
   service. "Watch doesn't expose ANCS service" (below) is not evidence against it.

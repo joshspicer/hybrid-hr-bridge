@@ -48,6 +48,10 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
 
     /// Called (on the BLE queue) when a connected watch disconnects unexpectedly.
     public var onDisconnect: (@Sendable (UUID, Error?) -> Void)?
+    /// Called (on the BLE queue) when iOS starts or stops sharing its notifications with a watch (ANCS).
+    public var onANCSAuthorization: (@Sendable (UUID, Bool) -> Void)?
+    /// Connect attempts that failed while asking for ANCS, per watch: after two, connect without it.
+    private var ancsFailures: [UUID: Int] = [:]
 
     /// - Parameter restoreIdentifier: enables CoreBluetooth state restoration (background reconnects on iOS).
     public init(restoreIdentifier: String? = nil) {
@@ -121,7 +125,7 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
                 }
                 self.connecting[id] = c
                 FossilLog.info("BLE", "connecting to \(p.name ?? id.uuidString) (state \(Self.describe(p.state)), timeout \(timeout.map { "\(Int($0))s" } ?? "none"))")
-                self.manager.connect(p, options: nil)
+                self.manager.connect(p, options: self.connectOptions(id))
                 guard let timeout else { return }
                 self.queue.asyncAfter(deadline: .now() + timeout) {
                     if let pending = self.connecting.removeValue(forKey: id) {
@@ -143,6 +147,28 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
         }
         FossilLog.info("BLE", String(format: "ready %.1fs after connect request", Date().timeIntervalSince(started)))
         return transport
+    }
+
+    /// The watch shows iPhone notifications by reading ANCS from iOS itself (our own test notification
+    /// goes over Fossil's protocol instead, which is why it works without this). iOS only shares ANCS with
+    /// an accessory connected with CBConnectPeripheralOptionRequiresANCS (iOS 13): it then pairs with the
+    /// watch and asks the user once, and Settings ▸ Bluetooth ▸ ⓘ gets Share System Notifications.
+    /// Seen on hardware 2026-12-16: connected without it, no iPhone notification reached the watch.
+    func connectOptions(_ id: UUID) -> [String: Any]? {
+        #if os(iOS)
+        if ancsFailures[id, default: 0] < 2 { return [CBConnectPeripheralOptionRequiresANCS: true] }
+        FossilLog.warning("BLE", "connecting without asking for notification sharing (two attempts with it failed)")
+        #endif
+        return nil
+    }
+
+    /// Whether iOS shares its notifications with this watch (nil: unknown, or not on iOS).
+    public func ancsAuthorized(_ id: UUID) -> Bool? {
+        #if os(iOS)
+        return queue.sync { peripherals[id]?.ancsAuthorized }
+        #else
+        return nil
+        #endif
     }
 
     public func disconnect(_ id: UUID) {
@@ -204,12 +230,18 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
     }
 
     public func centralManager(_ central: CBCentralManager, didConnect peripheral: CBPeripheral) {
+        #if os(iOS)
+        FossilLog.info("BLE", "connected \(peripheral.name ?? ""); iPhone notifications \(peripheral.ancsAuthorized ? "shared" : "not shared") with it (ANCS)")
+        ancsFailures[peripheral.identifier] = 0
+        #else
         FossilLog.info("BLE", "connected \(peripheral.name ?? "")")
+        #endif
         connecting.removeValue(forKey: peripheral.identifier)?.resume(returning: peripheral)
     }
 
     public func centralManager(_ central: CBCentralManager, didFailToConnect peripheral: CBPeripheral, error: Error?) {
         FossilLog.error("BLE", "failed to connect: \(error.map(BLETransport.describe) ?? "unknown error")")
+        ancsFailures[peripheral.identifier, default: 0] += 1
         connecting.removeValue(forKey: peripheral.identifier)?
             .resume(throwing: BLEError.connectionFailed(error?.localizedDescription ?? "unknown error"))
     }
@@ -221,4 +253,11 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
         transports.removeValue(forKey: peripheral.identifier)?.linkLost(error)
         onDisconnect?(peripheral.identifier, error)
     }
+
+    #if os(iOS)
+    public func centralManager(_ central: CBCentralManager, didUpdateANCSAuthorizationFor peripheral: CBPeripheral) {
+        FossilLog.info("BLE", "iPhone notifications now \(peripheral.ancsAuthorized ? "shared" : "not shared") with \(peripheral.name ?? "the watch") (ANCS)")
+        onANCSAuthorization?(peripheral.identifier, peripheral.ancsAuthorized)
+    }
+    #endif
 }

@@ -154,6 +154,11 @@ struct NotificationSettings: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
+                if let shared = model.notificationsShared {
+                    Label(shared ? "iOS is sharing notifications with the watch" : "iOS isn't sharing notifications with the watch yet. Allow it when iOS asks after connecting, or turn on Share System Notifications (step 1).",
+                          systemImage: shared ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
+                        .font(.callout).foregroundStyle(shared ? .green : .orange)
+                }
                 NavigationLink { NotificationAppsView() } label: {
                     SettingLabel("Apps", icon: "app.badge.fill", color: .red, value: "\(model.settings.watch.notificationApps.count)")
                 }
