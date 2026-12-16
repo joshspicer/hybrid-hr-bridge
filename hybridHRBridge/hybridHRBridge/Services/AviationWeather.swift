@@ -16,13 +16,33 @@ struct AviationReport: Codable, Equatable, Sendable {
     var windGust: Int?
     var visibility: Double?     // statute miles (10+ → 10)
     var ceiling: Int?           // lowest BKN/OVC/OVX layer, ft AGL; nil = none
+    var ceilingCover: String?   // that layer's cover ("BKN", "OVC", "OVX" = sky obscured)
     var fetched: Date
 
-    /// What the watchface shows; `cat` is empty when the station has no report. `wind` and `xw` (best
-    /// runway and crosswind) are empty when unknown; faces from before they existed ignore them.
+    /// What the watchface shows; `cat` is empty when the station has no report. `wind`, `ceil` and `xw`
+    /// (best runway and crosswind) are empty when unknown; faces from before they existed ignore them.
     func watchJSON(runways: [RunwayEnd]) -> [String: Any] {
-        ["apt": airport, "cat": category, "obs": Int(observed.timeIntervalSince1970),
+        ["apt": airport, "cat": category, "obs": Int(observed.timeIntervalSince1970), "ceil": ceilingText,
          "wind": Runways.windText(self), "xw": Runways.best(for: self, on: runways)?.watchText ?? ""]
+    }
+
+    /// The ceiling as a METAR writes it ("OVC008"; an obscured sky is "VV002"), or with no ceiling the
+    /// visibility when that's what keeps the airport below VFR ("2SM", "1/2SM"). Empty otherwise.
+    var ceilingText: String {
+        if let ceiling {
+            let cover = ceilingCover == "OVX" ? "VV" : ceilingCover ?? "CIG" // CIG: saved before covers were kept
+            return cover + String(format: "%03d", ceiling / 100)
+        }
+        if category != "VFR", let visibility, visibility <= 5 { return Self.visibilityText(visibility) + "SM" }
+        return ""
+    }
+
+    /// Statute miles as a METAR writes them: quarters below 3 ("1 1/2"), whole miles above, "M1/4" below ¼.
+    static func visibilityText(_ miles: Double) -> String {
+        if miles < 0.25 { return "M1/4" }
+        let quarters = miles < 3 ? Int((miles * 4).rounded(.down)) : Int(miles.rounded(.down)) * 4
+        let whole = quarters / 4, part = ["", "1/4", "1/2", "3/4"][quarters % 4]
+        return whole == 0 ? part : part.isEmpty ? "\(whole)" : "\(whole) \(part)"
     }
 }
 
@@ -64,8 +84,9 @@ enum AviationWeather {
     static func parse(_ m: [String: Any], fetched: Date) -> AviationReport {
         func int(_ key: String) -> Int? { (m[key] as? NSNumber)?.intValue }
         let clouds = (m["clouds"] as? [[String: Any]]) ?? []
-        let ceiling = clouds.filter { ["BKN", "OVC", "OVX"].contains($0["cover"] as? String ?? "") }
-            .compactMap { ($0["base"] as? NSNumber)?.intValue }.min()
+        let layer = clouds.filter { ["BKN", "OVC", "OVX"].contains($0["cover"] as? String ?? "") && $0["base"] is NSNumber }
+            .min { ($0["base"] as! NSNumber).intValue < ($1["base"] as! NSNumber).intValue }
+        let ceiling = (layer?["base"] as? NSNumber)?.intValue
         let visibility: Double? = (m["visib"] as? NSNumber)?.doubleValue
             ?? (m["visib"] as? String).flatMap { Double($0.trimmingCharacters(in: CharacterSet(charactersIn: "+"))) }
         let category = (m["fltCat"] as? String).flatMap { $0.isEmpty ? nil : $0 }
@@ -75,7 +96,7 @@ enum AviationWeather {
             observed: Date(timeIntervalSince1970: (m["obsTime"] as? NSNumber)?.doubleValue ?? fetched.timeIntervalSince1970),
             category: category, raw: m["rawOb"] as? String ?? "",
             windDirection: int("wdir"), windSpeed: int("wspd"), windGust: int("wgst"),
-            visibility: visibility, ceiling: ceiling, fetched: fetched)
+            visibility: visibility, ceiling: ceiling, ceilingCover: layer?["cover"] as? String, fetched: fetched)
     }
 
     /// Flight categories as aviationweather.gov defines them, used only if the API leaves fltCat out:

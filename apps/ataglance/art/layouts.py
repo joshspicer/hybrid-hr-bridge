@@ -29,6 +29,7 @@ TEXT_DY = -3                             # moves all text down (px), from the ca
 ROW1, ROW2 = 32, 62                      # rows end at 56 and 86, clear of the hub
 DATE_W = 72                              # two equal pills, so their gap sits on the 12–6 line
 WX_W = 2 * DATE_W + GAP                  # the joined pill spans row 1
+LINE_PAD = 6                             # the joined pill's one line, to its ends
 SPLIT = [("cat2", 56), ("xw2", 88)]      # spans row 1 too; fits "16R X15G25"
 CARD = (34, 150, 172, 44)                # left, top, width, height
 ICON, ICON_GAP, ICON_TOP = 20, 6, 206
@@ -84,12 +85,11 @@ def face(icon_count, variant):
     f = Face()
     f.pills([("date", DATE_W), ("utc", DATE_W)], ROW1, lambda key, w: frame("pill", w, PILL_H))
     if variant == "joined":
-        # Justified: category at the left end, runway at the right, or a centred "-" / "NO DATA".
-        # (A divider between them, dot or line, looked worse on the e-ink than the space.)
+        # One centred line, "VFR · BKN045 · 27008"; app.js wx_line picks what fits. The text is ~10 px tall,
+        # so it can come nearer the rounded ends than PAD: LINE_PAD gives it 138 px.
         left = 120 - WX_W // 2
         f.image("#f_wx", left, ROW2, WX_W, PILL_H)
-        for key, cross in [("cat", 0), ("xw", 2), ("wx_mid", 1)]:
-            f.texts(left + PAD, ROW2, WX_W - 2 * PAD, PILL_H, [(key, PPEM)], cross)
+        f.texts(left + LINE_PAD, ROW2, WX_W - 2 * LINE_PAD, PILL_H, [("wx_line", PPEM)])
     else:
         f.pills(SPLIT, ROW2, lambda key, w: "#f_" + key[:-1])
     left, top, w, h = CARD

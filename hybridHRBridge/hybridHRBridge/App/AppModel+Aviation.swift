@@ -2,17 +2,21 @@ import Foundation
 
 /// Airport weather for the At a Glance face's right subdial: the airport, its flight category and the
 /// observation time. Fetched from aviationweather.gov (Services/AviationWeather.swift):
-/// * while the app is open, every `settings.aviation.refreshMinutes` (`aviationPolling`);
+/// * when At a Glance asks (`wx_refresh`): every `settings.aviation.refreshMinutes` (sent as `poll`), and
+///   every few minutes once its report is out of date. A request from the watch wakes the app, so this
+///   works in the background, where iOS runs no timers;
+/// * while the app is open, on the same interval (`aviationPolling`);
 /// * on connect, in background app refresh (when iOS allows), and on "Refresh now";
 /// * only sent to the watch when it changes (`updateWatchFace` dedupes).
-/// METARs are issued about hourly, so polling more often than every 15 minutes gains nothing.
+/// METARs are issued about hourly; checking more often catches specials (SPECI), issued when conditions
+/// change quickly.
 extension AppModel {
     /// The face's `wx` value. `cat` is empty when there's no report for the airport ("NO DATA").
     func aviationWatchStatus() -> [String: Any] {
         let a = settings.aviation
         guard a.enabled, let id = AviationWeather.normalized(a.airport) else { return [:] }
-        guard let report = settings.aviationReport, report.airport == id else { return ["apt": id, "cat": ""] }
-        return report.watchJSON(runways: aviationRunwayEnds)
+        guard let report = settings.aviationReport, report.airport == id else { return ["apt": id, "cat": "", "poll": a.refreshMinutes * 60] }
+        return report.watchJSON(runways: aviationRunwayEnds).merging(["poll": a.refreshMinutes * 60]) { $1 }
     }
 
     /// The configured airport's runway ends, if fetched.

@@ -15,9 +15,10 @@ struct KnownWatch: Codable, Equatable, Identifiable {
 struct AviationSettings: Codable, Equatable {
     var enabled = true
     var airport = "KPAE"
-    /// How often to fetch while the app is open. In the background iOS decides (BackgroundWork).
-    var refreshMinutes = 30
-    static let refreshChoices = [15, 30, 60, 120]
+    /// How often to check for a new report. At a Glance asks at this interval (its ask wakes the app in the
+    /// background); the polling loop also checks it while the app is open.
+    var refreshMinutes = 10
+    static let refreshChoices = [5, 10, 15, 30, 60, 120]
 }
 
 /// Phone-side preferences (watch-side ones live in `WatchPreferences`).

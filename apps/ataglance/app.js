@@ -17,7 +17,8 @@
 //   icons       ["alarm", "focus", "rain", "phone_low"]: shown in that order; unknown names are skipped,
 //               so a newer phone app can't break an older face. The watch adds "no_phone" itself.
 //   wx          airport weather: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
-//               xw: "16R X5G7" (best runway and crosswind) }
+//               ceil: "OVC008" (or the visibility, "2SM", when that's what makes it IFR; "" for none),
+//               xw: "16R X5G7" (best runway and crosswind), poll: seconds between asks for new weather }
 //   tz2         second time zone for the hour pill: { label: "LON", offset: seconds east of UTC, until:
 //               unix seconds of its next offset change, next: the offset after it }, so the face stays right
 //               across a DST change without the phone. None, or label "Z": UTC ("14Z").
@@ -140,14 +141,64 @@ return {
         var wx = this.config.wx
         return wx && wx.obs ? Number(wx.obs) + this.wx_max_age : 0
     },
-    // { shown, cat, xw, note }: the runway part is the best runway and crosswind, else the wind (variable
-    // or calm: no runway). note replaces both in the joined pill: "-" (out of date) or "NO DATA".
+    // { shown, line, cat, xw }: line is the joined pill; cat and xw the split pills (the best runway and
+    // crosswind, else the wind). Out of date, both read "KPAE -" until the phone sends a new report.
     wx_lines: function () {
         var wx = this.config.wx
-        if (!wx || !wx.apt) return { shown: false, cat: ' ', xw: ' ', note: ' ' }
-        if (!wx.cat) return { shown: true, cat: '--', xw: 'NO DATA', note: 'NO DATA' }
-        if (get_unix_time() >= this.wx_stale_at()) return { shown: true, cat: '-', xw: '-', note: '-' }
-        return { shown: true, cat: String(wx.cat), xw: String(wx.xw || wx.wind || ' '), note: '' }
+        if (!wx || !wx.apt) return { shown: false, line: ' ', cat: ' ', xw: ' ' }
+        if (!wx.cat) return { shown: true, line: 'NO DATA', cat: '--', xw: 'NO DATA' }
+        if (get_unix_time() >= this.wx_stale_at()) return { shown: true, line: wx.apt + ' -', cat: String(wx.apt), xw: '-' }
+        return { shown: true, line: this.wx_line(wx), cat: String(wx.cat), xw: String(wx.xw || wx.wind || ' ') }
+    },
+    // "VFR · BKN045 · 27008": category, ceiling, wind, as many as fit. When they don't, VFR drops the ceiling
+    // first (it rarely matters then) and anything else drops the wind (the ceiling is why it isn't VFR).
+    wx_line: function (wx) {
+        var cat = String(wx.cat), ceil = String(wx.ceil || ''), wind = String(wx.wind || '')
+        var order = cat === 'VFR' ? [cat, wind, ceil] : [cat, ceil, wind]
+        var keep = []
+        for (var i = 0; i < order.length; i++) if (order[i]) keep.push(order[i])
+        while (keep.length > 1 && this.text_width(this.wx_join(keep, [cat, ceil, wind])) > this.wx_room) keep.pop()
+        return this.wx_join(keep, [cat, ceil, wind])
+    },
+    wx_join: function (keep, order) {
+        var out = []
+        for (var i = 0; i < order.length; i++) if (order[i] && keep.indexOf(order[i]) >= 0) out.push(order[i])
+        return out.join(' \u00b7 ')
+    },
+    // The joined pill's text room (art/layouts.py WX_W - 2 * LINE_PAD = 138, less 2 for error), and the
+    // watch font's widths at 13 ppem, measured from photos of the face (2026-12-15): most capitals and
+    // digits 7.3 px, M and W wider.
+    wx_room: 136,
+    text_width: function (s) {
+        var w = 0
+        for (var i = 0; i < s.length; i++) {
+            var c = s.charAt(i)
+            w += c === ' ' ? 3.5 : c === '\u00b7' || c === 'I' ? 3.5 : c === '/' ? 5 : c === 'M' || c === 'W' ? 9.5 : 7.3
+        }
+        return w
+    },
+    // iOS doesn't let the phone app run timers in the background, but a request from the watch wakes it (as
+    // a flick does). So the face asks for new weather every wx.poll seconds (the app's Update Every), and
+    // once its report is out of date every 5 minutes (15 after half an hour) until a new one comes. The
+    // phone sends only what changed, so an ask with nothing new costs the e-ink nothing.
+    last_wx_ask: 0,
+    wx_next_ask: function () {
+        var wx = this.config.wx
+        if (!wx || !wx.apt) return 0
+        var poll = Number(wx.poll) || 0
+        var next = poll > 0 ? this.last_wx_ask + poll : 0
+        var stale = this.wx_stale_at()
+        if (stale > 0) {
+            var retry = Math.max(stale, this.last_wx_ask + (get_unix_time() - stale < 1800 ? 300 : 900))
+            next = next ? Math.min(next, retry) : retry
+        }
+        return next
+    },
+    ask_wx: function () {
+        var next = this.wx_next_ask(), now = get_unix_time()
+        if (!next || now < next || get_common().app_status !== 'connected') return
+        this.last_wx_ask = now
+        req_data(this.node_name, '"type": "wx_refresh"', 30000, true)
     },
     // Wakes at the next UTC hour, local midnight, event start, countdown step or report expiry.
     schedule_tick: function () {
@@ -159,6 +210,8 @@ return {
         if (e) wait = Math.min(wait, e.start - now, this.countdown_change(e.start - now))
         var stale = this.wx_stale_at()
         if (stale > now) wait = Math.min(wait, stale - now)
+        var ask = this.wx_next_ask()
+        if (ask > now) wait = Math.min(wait, ask - now)
         stop_timer(this.node_name, 'tick')
         start_timer(this.node_name, 'tick', (wait + 1) * 1000)
     },
@@ -171,9 +224,7 @@ return {
             json_file: 'face_' + icons.length,
             date: this.date_text(),
             utc: this.zone_text(),
-            cat: wx.note ? ' ' : wx.cat, // joined pill
-            xw: wx.note ? ' ' : wx.xw,
-            wx_mid: wx.note || ' ',
+            wx_line: wx.line, // joined pill
             cat2: wx.cat, // split pills
             xw2: wx.xw,
             when: lines.when,
@@ -205,6 +256,7 @@ return {
         this.draw(response, true)
         if (!(now - this.last_refresh < 60)) {
             this.last_refresh = now
+            this.last_wx_ask = now // the phone fetches weather for a flick too
             req_data(this.node_name, '"type": "face_refresh"', 30000, true)
         }
     },
@@ -277,6 +329,7 @@ return {
     handle_state_specific_event: function (state, phase) {
         if (state === 'face' && phase === 'entry') {
             return function (self, response) {
+                if (!self.last_wx_ask) self.last_wx_ask = get_unix_time() // the phone sends all on connect
                 self.tell_time(response)
                 self.draw(response, true)
                 self.schedule_tick()
@@ -294,9 +347,11 @@ return {
                     if (!self.spinning()) self.tell_time(response) // every 20 s; no redraw
                 } else if (event.type === 'timer_expired' && is_this_timer_expired(event, self.node_name, 'tick')) {
                     self.draw(response, false)
+                    self.ask_wx()
                     self.schedule_tick()
                 } else if (event.type === 'node_config_update' || event.type === 'common_update') {
                     self.draw(response, false) // redraws only if what's shown changed
+                    if (event.type === 'common_update') self.ask_wx() // e.g. the phone is back
                     if (event.type === 'node_config_update') self.schedule_tick() // new events may start sooner
                 }
             }

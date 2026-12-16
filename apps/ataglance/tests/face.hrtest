@@ -57,19 +57,38 @@ expect text "Lunch"
 # A long title is cut at a word boundary.
 config events=[{"title":"Quarterly planning review with the platform team","start":1797467400,"end":1797471000}]
 expect text "Quarterly planning"
-# The airport pills: the category, then the best runway and crosswind.
-config wx={"apt":"KPAE","cat":"IFR","obs":1797411000,"wind":"16014G21","xw":"16R X5G7"}
+# The airport pill: category · ceiling · wind, when they fit.
+config wx={"apt":"KPAE","cat":"VFR","obs":1797411000,"ceil":"BKN045","wind":"27008","xw":"27 X0"}
 expect image pill150x24
-expect text "IFR"
-expect text "16R X5G7"
-# Variable or calm wind has no best runway: the wind itself shows.
-config wx={"apt":"KPAE","cat":"VFR","obs":1797411000,"wind":"VRB03","xw":""}
-expect text "VRB03"
-# 55 minutes after the observation the face shows "-" on its own (no phone needed).
-config wx={"apt":"KPAE","cat":"IFR","obs":1797411000,"wind":"16014G21","xw":"16R X5G7"}
-wait 56m
+expect text "VFR · BKN045 · 27008"
+config wx={"apt":"KPAE","cat":"MVFR","obs":1797411000,"ceil":"OVC015","wind":"18012","xw":"16R X5"}
+expect text "MVFR · OVC015 · 18012"
+# Too long: VFR drops the ceiling first…
+config wx={"apt":"KPAE","cat":"VFR","obs":1797411000,"ceil":"BKN045","wind":"27015G25","xw":"27 X0G0"}
+expect text "VFR · 27015G25"
+# …and anything else drops the wind, keeping the ceiling that makes it IFR.
+config wx={"apt":"KPAE","cat":"IFR","obs":1797411000,"ceil":"OVC008","wind":"16014G21","xw":"16R X5G7"}
+expect text "IFR · OVC008"
+# No ceiling: category and wind.
+config wx={"apt":"KPAE","cat":"VFR","obs":1797411000,"ceil":"","wind":"VRB03","xw":""}
+expect text "VFR · VRB03"
+# 55 minutes after the observation the face shows the airport and "-" on its own (no phone needed)…
+# (It's 09:01 UTC; observed 08:46, so out of date at 09:41. These steps take 56 minutes in all.)
+config wx={"apt":"KPAE","cat":"VFR","obs":1797410760,"ceil":"","wind":"VRB03","xw":"","poll":0}
+wait 41m
 expect image pill150x24
-expect no-text "16R X5G7"
+expect text "KPAE -"
+expect no-text "VRB03"
+# …and asks the phone for a new report, then every 5 minutes while there isn't one.
+expect request wx_refresh
+wait 5m
+expect request wx_refresh
+# A new report shows at once.
+config wx={"apt":"KPAE","cat":"VFR","obs":1797414000,"ceil":"","wind":"VRB04","xw":"","poll":540}
+expect text "VFR · VRB04"
+# With poll set (the app's Update Every), the face asks that often even while the report is current.
+wait 10m
+expect request wx_refresh
 # A wrist flick redraws and asks the phone for fresh data.
 event flick_away
 expect request face_refresh

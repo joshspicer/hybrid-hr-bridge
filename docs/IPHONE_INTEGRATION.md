@@ -66,9 +66,9 @@ which is meant for messaging apps.
 
 ## Watchface: At a Glance
 
-`apps/ataglance` shows pills for the date and the UTC hour, then an airport's flight category and best
-runway, a two-line card with the next calendar event, and a row of status icons. It comes in designs
-(`WatchFace.designs`: "At a Glance" joins category and runway in one pill, "At a Glance Split" uses two),
+`apps/ataglance` shows pills for the date and the UTC hour, then an airport's flight category, ceiling and
+wind, a two-line card with the next calendar event, and a row of status icons. It comes in designs
+(`WatchFace.designs`: "At a Glance" has one airport pill, "At a Glance Split" has category and runway pills),
 each its own watch app so each stays small; all read the same config, so switching needs nothing resent.
 They're bundled in the app and installed from Apps ▸ Included Watchface (`AppModel+WatchFace.swift`).
 
@@ -104,18 +104,23 @@ Older faces skip names they don't know.
 
 ### Airport weather
 
-The face's flight pill shows the category (VFR / MVFR / IFR / LIFR) and the best runway with its crosswind
-("16R X5G7"), or the wind when it's variable or calm. A report more than 55 minutes old shows "-", decided on
-the watch. The phone fetches when the interval is up and also about 65 minutes after the last observation
-(when the next hourly report should be out), then every 5 minutes until it appears. Set it up in Apps ▸ Included Watchface ▸ Airport Weather: the airport (default KPAE; "PAE" becomes
+The face's flight pill shows category · ceiling · wind ("MVFR · OVC015 · 18012"). The ceiling is the METAR
+layer, or the visibility ("2SM") when that alone keeps the airport below VFR. The watch can't measure text,
+so `wx_line` in `app.js` estimates widths from glyph sizes measured on the real face. When the line doesn't
+fit, VFR drops the ceiling and anything else drops the wind. The Split design keeps the category and the best
+runway with its crosswind ("16R X5G7"), or the wind when it's variable or calm. A report more than 55 minutes
+old shows the airport and "-" ("KPAE -"), decided on the watch. Set it up in Apps ▸ Included Watchface ▸ Airport Weather: the airport (default KPAE; "PAE" becomes
 "KPAE"), how often to check, and Refresh Now. The screen also shows the ceiling, the wind and the raw METAR.
 
 - Data: the [aviationweather.gov Data API](https://aviationweather.gov/data/api/) (`/api/data/metar?ids=…&format=json`),
   no key. Its `fltCat` is used; if missing, the category is computed from ceiling and visibility.
-- When: at the chosen interval while the app is open; on connect; in background app refresh (iOS decides, so
-  it may be less often). The watch gets it only when something changed.
-- Staleness: the face shows "-" for a report more than 55 minutes old by itself, so it can't look current
-  after the phone stops updating it.
+- When: the face asks the phone (`wx_refresh`) every Update Every minutes (sent as `wx.poll`), and once its
+  report is out of date every 5 minutes (15 after half an hour) until a new one arrives. A request from the
+  watch wakes the app, which is how this polls in the background, where iOS runs no timers. Also on the same
+  interval while the app is open, on connect, on a wrist flick and in background app refresh. The watch gets
+  the data only when something changed, so an ask with nothing new doesn't touch the e-ink.
+- Staleness: the face shows "KPAE -" for a report more than 55 minutes old by itself, so it can't look
+  current after the phone stops updating it.
 
 ### Second time zone and button actions
 
