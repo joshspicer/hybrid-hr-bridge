@@ -25,7 +25,7 @@ HERE = os.path.dirname(__file__)
 VARIANTS = {"joined": ("ataGlance", "At a Glance"), "split": ("ataGlanceSplit", "At a Glance Split")}
 
 PILL_H, GAP, PPEM, PAD = 24, 6, 13, 9    # PAD: text to a pill's rounded end
-TEXT_DY = 0                              # moves all text down (px), from the calibration face
+TEXT_DY = -3                             # moves all text down (px), from the calibration face
 ROW1, ROW2 = 32, 62                      # rows end at 56 and 86, clear of the hub
 DATE_W = 72                              # two equal pills, so their gap sits on the 12–6 line
 WX_W = 2 * DATE_W + GAP                  # the joined pill spans row 1

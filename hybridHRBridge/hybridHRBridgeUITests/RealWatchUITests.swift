@@ -50,6 +50,27 @@ final class RealWatchUITests: XCTestCase {
         snap("notification-apps")
     }
 
+    /// Only with SET_BUTTONS=1: moves the top and middle buttons, set to built-in apps the watch lost, to the
+    /// face actions, so every button does something.
+    @MainActor
+    func testSetButtonsToFaceActions() throws {
+        try XCTSkipUnless(env["SET_BUTTONS"] == "1", "changes the user's buttons: set TEST_RUNNER_SET_BUTTONS=1")
+        open("Buttons")
+        let choices = [("Press", 0, "Second Time Zone on Hands"), ("Hold", 0, "Refresh Face"),
+                       ("Press", 1, "Refresh Face"), ("Hold", 1, "Second Time Zone on Hands")]
+        for (title, index, choice) in choices {
+            let row = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", title)).element(boundBy: index)
+            XCTAssertTrue(row.waitForExistence(timeout: 5), "no \(title) row \(index)")
+            row.tap()
+            let item = app.buttons[choice].firstMatch
+            XCTAssertTrue(item.waitForExistence(timeout: 5), "no \(choice) in the menu")
+            item.tap()
+            sleep(1)
+        }
+        snap("buttons-set")
+        sleep(8) // let the app send the new layout to the watch
+    }
+
     @MainActor
     func testLookAtButtonsAndSecondZone() {
         open("Buttons")

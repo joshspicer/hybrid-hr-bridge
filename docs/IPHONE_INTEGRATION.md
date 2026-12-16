@@ -49,6 +49,12 @@ app and can't be redistributed ([Fossil Hybrid HR](https://codeberg.org/Freeyour
 so there's nothing to restore them from here. When none of them is left, the app logs a warning on connect and
 Watch ▸ Buttons explains it.
 
+A finished install can drop an app too, so the cause may be the watch's app storage and not only the
+disconnect. On 2026-12-15, with ataGlance (35 KB), ataGlanceSplit (35 KB), an 8 KB calibration face and three
+5 KB shortcuts installed, reinstalling ataGlance completed cleanly, yet the app list that came back no longer
+had ataGlanceSplit. Reinstalling it after removing the calibration face brought the list back to all five.
+Keep test apps small and remove them when done.
+
 ## Focus
 
 `App/Intents/FocusFilter.swift` is a Focus filter. You add it to a Focus in Settings ▸ Focus ▸ (Focus) ▸
