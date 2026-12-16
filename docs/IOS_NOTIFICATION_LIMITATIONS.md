@@ -138,3 +138,10 @@ This does NOT work (yet):
 ## Conclusion
 
 We don't have a working solution for notifications. The watch accepts all our protocol messages with success codes, but nothing displays. We have theories but haven't proven or disproven any of them. Further investigation needed.
+
+Later the same day, with 07d56c9 re-reading it after authentication and on the Notifications screen,
+`ancsAuthorized` still read false with Share System Notifications on. Developers report the property is
+unreliable, stuck at true or at false either way ([forum thread](https://www.anycodings.com/1questions/960555/cbperipheralancsauthorized-info-is-unreliable)),
+which fits it having read true in earlier testing while nothing displayed. The Notifications screen now
+shows it as a grey hint rather than a warning. The open question is whether the watch reads ANCS at all;
+a PacketLogger trace of the iPhone (Bluetooth logging profile) will show it. Planned, not done yet.

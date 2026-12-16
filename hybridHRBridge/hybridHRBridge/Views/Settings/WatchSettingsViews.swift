@@ -154,10 +154,13 @@ struct NotificationSettings: View {
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
+                // CBPeripheral.ancsAuthorized is unreliable: reported stuck at true or at false either way, and
+                // on hardware it read false with the toggle on (2026-12-16). So it's shown as a hint, not a verdict.
                 if let shared = model.notificationsShared {
-                    Label(shared ? "iOS is sharing notifications with the watch" : "iOS isn't sharing notifications with the watch yet. Allow it when iOS asks after connecting, or turn on Share System Notifications (step 1).",
-                          systemImage: shared ? "checkmark.circle.fill" : "exclamationmark.triangle.fill")
-                        .font(.callout).foregroundStyle(shared ? .green : .orange)
+                    Label(shared ? "iOS reports it's sharing notifications with the watch."
+                                 : "iOS reports it isn't sharing notifications. This reading is often wrong: if Share System Notifications is on (step 1), that's what counts.",
+                          systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
                 }
                 NavigationLink { NotificationAppsView() } label: {
                     SettingLabel("Apps", icon: "app.badge.fill", color: .red, value: "\(model.settings.watch.notificationApps.count)")
