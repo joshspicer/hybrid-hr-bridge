@@ -56,6 +56,7 @@ enum WatchAppName {
         "weatherApp": "Weather", "commuteApp": "Commute", "launcherApp": "Main Menu", "musicApp": "Music",
         "stopwatchApp": "Stopwatch", "timerApp": "Timer", "wellnessApp": "Wellness", "ringPhoneApp": "Find Phone",
         "workoutApp": "Workout", "notificationsPanelApp": "Notifications",
+        "worldclockApp": "World Clock", "AlexaApp": "Alexa", "navigationApp": "Navigation", "settingApp": "Settings",
         "faceRefresh": "Refresh Face", "faceZone": "Second Time Zone on Hands",
     ]
 

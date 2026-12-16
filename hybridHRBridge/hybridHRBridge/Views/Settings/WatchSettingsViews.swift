@@ -11,6 +11,13 @@ struct ButtonSettings: View {
         // Middle-hold is configurable on firmware 3.0 and newer (overwriteButtons).
         let middleHold = !firmware.isKnown || firmware >= FirmwareVersion(major: 3, minor: 0)
         Form {
+            if lostBuiltInApps {
+                Section {
+                    Label("Your watch has none of its built-in apps (Main Menu, Notifications, Weather, Music…), so a button can only run a shortcut or a face action. A watch loses them when an app install is cut off by a dropped connection. Only the official Fossil or Skagen app can put them back.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(.orange)
+                }
+            }
             button("Top", "arrow.up.circle", press: 1, hold: 2)
             button("Middle", "circle.circle", press: 3, hold: middleHold ? 4 : nil)
             Section {
@@ -56,6 +63,12 @@ struct ButtonSettings: View {
                   systemImage: "exclamationmark.triangle.fill")
                 .font(.footnote).foregroundStyle(.orange)
         }
+    }
+
+    /// Seen on a real watch (2026-12-14): an APP_CODE upload cut off by a disconnect left only the apps we
+    /// install. Gadgetbridge's wiki: the stock apps install only through the official app, and can't be redistributed.
+    private var lostBuiltInApps: Bool {
+        !model.apps.isEmpty && !model.apps.contains { InstalledApp.knownStockVersions[$0.name] != nil }
     }
 
     /// Set to an app the watch doesn't have (shortcut copies and face actions are handled elsewhere).

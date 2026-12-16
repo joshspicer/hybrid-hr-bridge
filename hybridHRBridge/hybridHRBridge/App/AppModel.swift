@@ -295,6 +295,9 @@ final class AppModel {
             return
         }
         expireOneShotAlarms()
+        if !apps.isEmpty, !apps.contains(where: { InstalledApp.knownStockVersions[$0.name] != nil }) {
+            log.warning("Apps", "the watch has none of its built-in apps (main menu, notifications…); only the official app reinstalls them")
+        }
         let buttons = settings.watch.buttons.fillingDeadDefaults(installed: Set(apps.map(\.name)))
         if buttons != settings.watch.buttons {
             log.info("Buttons", "default buttons for apps the watch doesn't have now open the notification panel / main menu")

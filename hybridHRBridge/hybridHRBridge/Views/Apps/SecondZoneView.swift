@@ -17,7 +17,7 @@ struct SecondZoneView: View {
         @Bindable var model = model
         List {
             Section {
-                row("", title: "UTC", detail: "Shown as 14Z")
+                row("", title: "UTC", detail: String(format: "Shown as %02dZ", Calendar.current.dateComponents(in: TimeZone(identifier: "UTC")!, from: Date()).hour ?? 0))
                 if !model.settings.secondZone.isEmpty {
                     row(model.settings.secondZone, title: SecondZone.city(model.settings.secondZone), detail: preview)
                     LabeledContent("Label") {

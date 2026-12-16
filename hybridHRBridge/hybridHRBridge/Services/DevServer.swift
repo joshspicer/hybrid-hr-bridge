@@ -10,6 +10,7 @@ import FossilKit
 ///   POST /install                   body = .wapp → installs it
 ///   POST /json                      body = JSON → raw put to the watch (e.g. push config to your app)
 ///   POST /notify                    body = {"sender": "...", "message": "...", "app": "generic"}
+///   POST /notify/clear              dismisses the notifications this app sent (like the button in Settings)
 ///   POST /activate?name=X  /start?name=X  /uninstall?name=X
 ///   GET  /download?handle=0x0B00    raw file from the watch
 ///   GET  /logs?lines=500            recent records (filters below; `format=jsonl` for structured)
@@ -154,6 +155,10 @@ final class DevServer: ModelLinked {
                 let obj = (try? JSONSerialization.jsonObject(with: req.body) as? [String: String]) ?? [:]
                 try await model.sendNotification(app: obj["app"] ?? "generic", sender: obj["sender"] ?? "hrtool", message: obj["message"] ?? "Hello from hrtool")
                 return .text(200, "sent\n")
+            case ("POST", "/notify/clear"):
+                let count = model.sentNotificationIDs.count
+                await model.clearSentNotifications()
+                return .text(200, "cleared \(count - model.sentNotificationIDs.count) of \(count)\n")
             case ("POST", "/activate"), ("POST", "/start"), ("POST", "/uninstall"):
                 guard let app = model.apps.first(where: { $0.name == req.query["name"] }) else { return .text(404, "no such app\n") }
                 if req.path == "/activate" { await model.activate(app) }

@@ -41,6 +41,14 @@ panel (`notificationsPanelApp`, top and bottom) or the main menu (`launcherApp`,
 `ButtonLayout.fillingDeadDefaults`. Buttons the user chose are left alone, and Watch ▸ Buttons warns under
 any button whose app is missing.
 
+**A cut-off app install can erase the built-in apps.** Seen on a real watch on 2026-12-14 (fw VA0.0.3.0r.v21):
+the link dropped 10 s into a 41 KB `APP_CODE` (0x15FE) upload. After reconnecting, the app list (0x15FD) was
+empty: the main menu, notification panel, weather, music, Alexa and the rest were gone, and only the apps
+this app reinstalls came back. Gadgetbridge's wiki says the stock apps install only through the official
+app and can't be redistributed ([Fossil Hybrid HR](https://codeberg.org/Freeyourgadget/Gadgetbridge/wiki/Fossil-Hybrid-HR)),
+so there's nothing to restore them from here. When none of them is left, the app logs a warning on connect and
+Watch ▸ Buttons explains it.
+
 ## Focus
 
 `App/Intents/FocusFilter.swift` is a Focus filter. You add it to a Focus in Settings ▸ Focus ▸ (Focus) ▸
