@@ -50,6 +50,9 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
     public var onDisconnect: (@Sendable (UUID, Error?) -> Void)?
     /// Called (on the BLE queue) when iOS starts or stops sharing its notifications with a watch (ANCS).
     public var onANCSAuthorization: (@Sendable (UUID, Bool) -> Void)?
+    /// Bluetooth came back on (e.g. toggled off and on): iOS reconnects a bonded watch by itself within
+    /// seconds (seen in an HCI trace, docs/ANCS_TRACE_FINDINGS.md), so a reconnect should start now.
+    public var onPoweredOn: (@Sendable () -> Void)?
     /// Connect attempts that failed while asking for ANCS, per watch: after two, connect without it.
     private var ancsFailures: [UUID: Int] = [:]
 
@@ -207,8 +210,16 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
         for w in waiters {
             if central.state == .poweredOn { w.resume() } else { w.resume(throwing: BLEError.bluetoothUnavailable(central.state)) }
         }
-        if central.state != .poweredOn {
+        if central.state == .poweredOn {
+            onPoweredOn?()
+        } else {
             for (_, t) in transports { t.linkLost(BLEError.bluetoothUnavailable(central.state)) }
+            // Commands only work while powered on, and peripherals can become invalid (CBCentralManager.h):
+            // fail pending connects instead of leaving them waiting forever, and retrieve afresh next time.
+            let pending = connecting
+            connecting.removeAll()
+            peripherals.removeAll()
+            for (_, c) in pending { c.resume(throwing: BLEError.bluetoothUnavailable(central.state)) }
         }
     }
 

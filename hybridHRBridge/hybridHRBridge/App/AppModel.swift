@@ -80,7 +80,7 @@ final class AppModel {
     private(set) var simulator: SimulatedWatch?
     @ObservationIgnored private var central: BLECentral?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
-    @ObservationIgnored private var reconnectTask: Task<Void, Never>?
+    @ObservationIgnored var reconnectTask: Task<Void, Never>?
     @ObservationIgnored var alarmSyncTask: Task<Void, Never>?
     @ObservationIgnored var settingsSyncTask: Task<Void, Never>?
     @ObservationIgnored var calendarPushTask: Task<Void, Never>?
@@ -133,6 +133,7 @@ final class AppModel {
             Task { @MainActor [weak self] in self?.linkDropped(id, error) }
         }
         c.onANCSAuthorization = { [weak self] _, shared in Task { @MainActor [weak self] in self?.notificationsShared = shared } }
+        c.onPoweredOn = { [weak self] in Task { @MainActor [weak self] in self?.bluetoothCameBack() } }
         central = c
         return c
     }
@@ -249,7 +250,7 @@ final class AppModel {
 
     /// Reconnect loop: one quick retry, then a pending connect that waits for the watch to come
     /// back in range. Errors (e.g. Bluetooth off) back off exponentially up to a minute.
-    private func scheduleReconnect(_ known: KnownWatch) {
+    func scheduleReconnect(_ known: KnownWatch) {
         guard settings.autoReconnect, !userDisconnected, !known.isDemo, reconnectTask == nil else { return }
         reconnectTask = Task { [weak self] in
             var delay: UInt64 = 2

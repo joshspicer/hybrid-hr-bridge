@@ -7,6 +7,16 @@ import FossilKit
 /// field: background/foreground, Low Power Mode, thermal throttling, memory pressure, data protection
 /// (locked phone → no Keychain), Bluetooth permission.
 extension AppModel {
+    /// Bluetooth is back on: restart a waiting reconnect loop now rather than after its backoff (up to a
+    /// minute), whose pending connect was made while Bluetooth was off.
+    func bluetoothCameBack() {
+        guard let known = settings.knownWatch, reconnectTask != nil else { return }
+        log.info("App", "Bluetooth is back on: reconnecting now")
+        reconnectTask?.cancel()
+        reconnectTask = nil
+        scheduleReconnect(known)
+    }
+
     func scenePhaseChanged(_ phase: ScenePhase) {
         switch phase {
         case .active:
