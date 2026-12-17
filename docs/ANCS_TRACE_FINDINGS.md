@@ -1,0 +1,142 @@
+# ANCS on the Skagen Gen 6 Hybrid: what a Bluetooth trace shows
+
+Findings from an iPhone Bluetooth HCI trace (PacketLogger, Apple's Bluetooth logging profile), 2026-12-17.
+Every claim here cites the packet it rests on (record numbers are from the saved trace,
+`ancs-trace-3.pklg`, kept off the repo because it holds personal notification text). Decoders:
+[tools/bt-trace](../tools/bt-trace/README.md).
+
+**Headline: the watch is a full ANCS client, and iOS delivers every notification to it.** The watch
+fetched the test iMessage's app, title and text within 0.25 s, and then did not show it. The gap is on
+the watch, not in iOS, pairing or "Share System Notifications". This corrects
+[NOTIFICATION_RESEARCH.md](NOTIFICATION_RESEARCH.md), which concluded the watch has no ANCS client (it
+looked for the ANCS service on the watch; ANCS is served by the iPhone and the watch is the client).
+
+## Setup
+
+| | |
+|---|---|
+| iPhone | iPhone19,2, iOS 27.3 (24C69), Apple N1 Bluetooth chip, BT host MobileBluetooth-2702.6 (trace header notes) |
+| Watch | Skagen Gen 6 Hybrid, public address, bonded. DIS: manufacturer "Misfit", model "VA.0.0", FW rev "VA0.0.3.0r.v21", HW rev "VA.B0.A0", SW rev "4.0" |
+| Watch radio | LMP 8 (Bluetooth 4.2), company 0x0060 (RivieraWaves), subversion 0x0329 (Read Remote Version, rec 12396); LE data length 251 |
+| App | Hybrid HR Bridge TestFlight build from next-features, with Messages, Phone, WhatsApp, Signal and Messenger on in Settings ▸ Notifications ▸ Apps |
+| Test | Bluetooth toggled off/on in Settings at ~06:01:36; app relaunched at ~06:03; iMessages received at 06:05:20 and 06:05:43; Do Not Disturb off. The watch did not buzz or show anything. |
+
+## 1. Reconnect: iOS brings the watch back on its own; our app did not follow
+
+| Time | Rec | Event |
+|---|---|---|
+| 06:01:36.654 | 11753 | Phone disconnects the watch (Bluetooth turned off) |
+| 06:01:46.594 | 12330 | iOS reconnects: LE Connection Complete, phone central, handle 0x0401 |
+| 06:01:46.626 → 06:01:47.073 | 12353, 12393 | LE Enable Encryption; Encryption Change v2 (event 0x59) status 0, on. Existing bond reused, **no SMP pairing** |
+| 06:01:47–06:01:52 | | Watch discovers the phone's GATT, subscribes to ANCS, AMS and CTS (sections 2–4) |
+| 06:03:03.424 | 23042 | Our app first touches the link (discovers the Fossil service), only after the user relaunched it |
+
+So for ~77 s the watch was connected, encrypted and receiving ANCS while the app showed it as
+disconnected. iOS keeps a bonded ANCS accessory connected regardless of apps. After Bluetooth comes back
+on, `BLECentral.centralManagerDidUpdateState` does nothing, and the reconnect loop (backoff to 60 s) did
+not pick the link up in that time. Fix: on `.poweredOn`, retry at once, finding the watch through
+`retrieveConnectedPeripherals` (it is already connected to iOS).
+
+## 2. The watch is an ANCS client
+
+Discovery of the phone's database by the watch (recs 12421–13390):
+
+- Finds CTS (0x1805) by Find By Type Value, then ANCS (`7905F431-…`) at 0x0028–0x0031 and AMS
+  (`89D3502B-…`) at 0x0032–0x003D. (Handles differ per connection: another peer saw ANCS at
+  0x0019–0x0022 earlier, rec 3302.)
+- ANCS characteristics (rec 13267): Control Point 0x002A (props 0x88: write, extended),
+  Notification Source 0x002D (notify), Data Source 0x0030 (notify).
+- Subscribes **Data Source first** (CCCD 0x0031 = 0x0001, rec 13365), then Notification Source (CCCD
+  0x002E = 0x0001, rec 13389), the order Apple's ANCS spec recommends.
+- iOS immediately sends the 13 notifications already in Notification Center (recs 13401–13428):
+  EventID Added, flags Silent | PreExisting | NegativeAction, UIDs 0–12.
+- The watch then asks for details of **every** one, in turn (recs 13505–14142), so it processes
+  pre-existing notifications too (and shows none of them, as flagged Silent).
+
+The watch's Get Notification Attributes request, identical every time
+(`00 <UID u32> 00 05 06 07 01 6B00 02 6B00 03 FA00`):
+
+| ID | Attribute | Max length |
+|---|---|---|
+| 0 | AppIdentifier | |
+| 5 | Date | |
+| 6 | PositiveActionLabel | |
+| 7 | NegativeActionLabel | |
+| 1 | Title | 107 |
+| 2 | Subtitle | 107 |
+| 3 | Message | 250 |
+
+It doesn't ask for MessageSize (4). After each, it sends Get App Attributes (command 1) for the
+AppIdentifier, asking for DisplayName (0), e.g. `com.apple.MobileSMS` → "Messages" (rec 29783).
+
+## 3. The test iMessage was delivered and fetched, then not shown
+
+| Time | Rec | Direction | PDU |
+|---|---|---|---|
+| 06:05:20.001 | 29715 | phone → watch | Notification Source `00 10 04 05 0D000000`: Added, flags NegativeAction (not silent), category 4 Social, count 5, UID 13 |
+| 06:05:20.223 | 29752 | watch → phone | L2CAP Connection Parameter Update request: 70–100 ms, latency 0 (the watch wakes the link) |
+| 06:05:20.224 | 29756 | watch → phone | Get Notification Attributes, UID 13 (as above) |
+| 06:05:20.226 | 29759 | phone → watch | Data Source: AppIdentifier `com.apple.MobileSMS`, date, title, message (100 bytes) |
+| 06:05:20.493 | 29781 | watch → phone | Get App Attributes `com.apple.MobileSMS` |
+| 06:05:20.495 | 29783 | phone → watch | DisplayName "Messages" |
+| 06:05:43 | 30968–31122 | both | Second iMessage, UID 14: same sequence |
+
+The watch then sends nothing on the Fossil service: no event or request to the app (recs 29715–31233).
+
+## 4. AMS and CTS: the watch also uses Apple Media Service and Current Time
+
+- **AMS** (recs 13444–13589): writes Entity Update 0x0038 = `02 00 02` (Track: Artist, Title) and
+  `00 00 01 02` (Player: Name, PlaybackInfo, Volume); iOS answers "Music", "0,,", "0.625". So native
+  media info and control may be possible through iOS itself, with no app.
+- **CTS**: subscribes to Current Time 0x0024 (rec 12881), reads it (`EA07 0C 11 06 01 32 04 …`:
+  2026-12-17 06:01:50, Thursday) and Local Time Information 0x0027 (`E0 00`: UTC−8:00, no DST).
+  The watch can set its own time from the iPhone.
+
+## 5. The filter our app sends: Messages is on it, so CRC32(bundle ID) is not the key
+
+At 06:03:09–06:03:10 (icons recs 23268–23299, filters recs 23308–23335) the app put the icons (0x0701, 735 bytes) and filters
+(0x0C00, 321 bytes). Reassembled with `fileput.py`, the 0x0C00 file has seven entries (Gadgetbridge
+`NotificationFilterPutHRRequest` layout: `04` package CRC, `80` group, `C1` priority, `82` icon):
+
+| Package CRC | Matches |
+|---|---|
+| 0x964FA1D3 | `generic` |
+| 0xB7590080 | `call` (Gadgetbridge's fixed call CRC) |
+| 0x3F20D0D9 | CRC32(`com.apple.MobileSMS`) |
+| 0xF4E5DA8F | CRC32(`org.whispersystems.signal`) |
+| 0x8FEAB94D | CRC32(`net.whatsapp.WhatsApp`) |
+| 0x1191B691 | CRC32(`com.facebook.Messenger`) |
+| 0xEB36CB58 | CRC32(`com.apple.mobilephone`) |
+
+That filter was on the watch 2 minutes before the iMessage, whose AppIdentifier was exactly
+`com.apple.MobileSMS`. **So the working theory in `NotificationApps.swift` (the watch matches an ANCS
+AppIdentifier against CRC32 of the bundle ID) is disproved** for this firmware.
+
+## What this rules out, and what is left
+
+Ruled out: iOS not sharing (it shares everything); the watch lacking ANCS; encryption or bonding
+problems; Do Not Disturb; the notification being silent or pre-existing.
+
+Open hypotheses for why the watch drops it, each testable:
+
+1. The ANCS path matches filters by another key: CRC32 of the display name ("Messages"), of a
+   lowercased or truncated bundle ID, a different hash, or the ANCS category. Test: put extra filter
+   entries for each candidate key and send an iMessage.
+2. The watch needs a setting that turns ANCS display on (an iOS mode flag in the configuration file
+   0x0800, or a Fossil-app-specific file). Fossil's iOS app may set it; Gadgetbridge (Android) never
+   would.
+3. The filter is matched, but the entry needs a field the Android format lacks, or the icon must exist.
+4. Control: a proprietary-protocol notification (PlayTextNotification, as Gadgetbridge sends) tagged
+   `com.apple.MobileSMS` (dev server `POST /notify`). If it shows, the filter entry itself is fine and
+   only the ANCS path differs.
+
+## Other observations
+
+- Watch connection parameters: asks for 70–100 ms interval, latency 0, timeout 6 s while active
+  (L2CAP signalling 0x12), then latency 4 when idle; the phone accepts each (0x13 result 0) and settles
+  on 90 ms. The watch drops latency to 0 before each ANCS fetch.
+- MTU: phone asks 527, watch answers 512 (recs 12400, 12422).
+- An Apple device named "goldfinch" (random address CE:D6:…) connects to the phone every ~13 s for
+  ~1 s, reads services and name, and disconnects (recs 1783–3572). Unrelated to the watch.
+- The `wx_refresh` request from the face (rec 3911, Fossil 0006 notification) got its reply in 0.2 s
+  and the face config 1.3 s later, with the app in the background: the face's wake-up path works.

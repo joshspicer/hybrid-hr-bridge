@@ -7,8 +7,9 @@ import Foundation
 /// shares). The watch also keeps an allow list of apps, the notification filters (0x0C00), and Fossil's
 /// app let you pick which apps are on it. Our list held only "generic" and "call", which would explain
 /// why no iPhone app's notifications appeared. Each app here becomes a filter keyed by the CRC32 of its
-/// bundle ID, as Gadgetbridge keys Android package names (NotificationFilterPutHRRequest); that the
-/// watch matches ANCS app identifiers the same way is the working theory, to confirm on hardware.
+/// bundle ID, as Gadgetbridge keys Android package names (NotificationFilterPutHRRequest). A Bluetooth
+/// trace disproved that the watch matches ANCS app identifiers this way: with com.apple.MobileSMS listed,
+/// the watch fetched an iMessage over ANCS and didn't show it (docs/ANCS_TRACE_FINDINGS.md).
 ///
 /// iOS doesn't let an app list the other apps installed, so this is a catalogue plus custom bundle IDs.
 enum NotificationApps {

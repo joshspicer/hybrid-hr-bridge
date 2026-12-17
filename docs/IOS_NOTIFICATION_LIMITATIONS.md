@@ -29,6 +29,8 @@ keyed by CRC32 as Gadgetbridge keys package names. If notifications appear after
 
 ## ⚠️ Earlier status: Notifications Not Working (Reason Unknown)
 
+> **2026-12-17:** a Bluetooth trace narrows this down: iOS delivers every notification to the watch over ANCS and the watch fetches it, then doesn't show it. See [ANCS_TRACE_FINDINGS.md](ANCS_TRACE_FINDINGS.md).
+
 After extensive testing, we were unable to get notifications to display on the watch. We don't know why. This document describes what we tried and what we observed. See [NOTIFICATION_RESEARCH.md](NOTIFICATION_RESEARCH.md) for detailed protocol research.
 
 ## What We Know For Certain
