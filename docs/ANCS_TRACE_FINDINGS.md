@@ -34,11 +34,14 @@ looked for the ANCS service on the watch; ANCS is served by the iPhone and the w
 So for ~77 s the watch was connected, encrypted and receiving ANCS while the app showed it as
 disconnected. iOS keeps a bonded ANCS accessory connected regardless of apps. After Bluetooth comes back
 on, `BLECentral.centralManagerDidUpdateState` does nothing, and the reconnect loop (backoff to 60 s) did
-not pick the link up in that time. Likely cause: `BLECentral.connect` reused a `CBPeripheral` cached
-from before the power-off, which `CBCentralManager.h` says can become invalid, with a pending connect
-(no timeout) waiting on it. The app's own log of that window would confirm it. Fixed: when Bluetooth
-goes down, pending connects fail and the cache is cleared; when it comes back (`onPoweredOn`), a
-waiting reconnect restarts at once.
+never picked the link up. The app's own log of that window (diagnostics bundle, session
+20261216-160858) shows why: "Bluetooth is off" at 06:01:37 and "on" at 06:01:45, then **no disconnect
+at all**. The app still showed `link: connected` while every command failed with "Watch is not
+connected" (06:02:39–06:02:58). iOS sends no `didDisconnectPeripheral` when Bluetooth powers off, and
+`BLECentral` closed the transport without telling the app, so no reconnect ever started. Fixed: on
+power-off it reports the drop (`onDisconnect`), fails pending connects and drops cached peripherals
+(`CBCentralManager.h`: commands only while powered on; peripherals can become invalid); on power-on
+(`onPoweredOn`) the reconnect loop retries at once instead of after its backoff.
 
 ## 2. The watch is an ANCS client
 

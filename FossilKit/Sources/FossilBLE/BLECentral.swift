@@ -213,7 +213,16 @@ public final class BLECentral: NSObject, CBCentralManagerDelegate, @unchecked Se
         if central.state == .poweredOn {
             onPoweredOn?()
         } else {
-            for (_, t) in transports { t.linkLost(BLEError.bluetoothUnavailable(central.state)) }
+            // iOS sends no didDisconnectPeripheral when Bluetooth powers off (seen on hardware 2026-12-17: the
+            // app kept showing "connected" and never reconnected), so report the drop here.
+            let lost = transports
+            transports.removeAll()
+            for (id, t) in lost {
+                let error = BLEError.bluetoothUnavailable(central.state)
+                FossilLog.warning("BLE", "link lost: Bluetooth is \(Self.describe(central.state))")
+                t.linkLost(error)
+                onDisconnect?(id, error)
+            }
             // Commands only work while powered on, and peripherals can become invalid (CBCentralManager.h):
             // fail pending connects instead of leaving them waiting forever, and retrieve afresh next time.
             let pending = connecting
