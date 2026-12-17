@@ -42,8 +42,7 @@ final class LogManager {
         }
         FossilTrace.handler = { recorder.record($0) }
 
-        let build = Bundle.main.infoDictionary?["CFBundleVersion"] as? String ?? "?"
-        info("App", "Hybrid HR Bridge \(version) (\(build)) — recording to \(recorder.sessionFile.lastPathComponent)")
+        info("App", "Hybrid HR Bridge \(GitCommit.versionText) — recording to \(recorder.sessionFile.lastPathComponent)")
         info("App", "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion) on \(DiagnosticsBundle.machine()), "
              + "locale \(Locale.current.identifier), time zone \(TimeZone.current.identifier)")
     }
