@@ -42,6 +42,9 @@ connected" (06:02:39–06:02:58). iOS sends no `didDisconnectPeripheral` when Bl
 power-off it reports the drop (`onDisconnect`), fails pending connects and drops cached peripherals
 (`CBCentralManager.h`: commands only while powered on; peripherals can become invalid); on power-on
 (`onPoweredOn`) the reconnect loop retries at once instead of after its backoff.
+**Verified on hardware** (build 110, ce8c6ec, app in the background): Bluetooth off at 06:36:49.565, the
+app logs the drop at once; on again at 06:36:58.247; watch connected 06:36:59.125 and authenticated
+06:37:06.093, 8 s later, without opening the app.
 
 ## 2. The watch is an ANCS client
 
