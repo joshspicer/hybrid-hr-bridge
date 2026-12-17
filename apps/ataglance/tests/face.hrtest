@@ -49,6 +49,18 @@ expect text "08:00 in 1h"
 wait 60m
 expect no-text "Rainier"
 expect image blank172x44
+# With no event left today, the card shows the next sunrise or sunset (config.sun, sent by the phone):
+# sunset today at 16:21 (it's 08:01).
+config sun=[{"start":1797438060,"title":"Sunset"},{"start":1797494100,"title":"Sunrise"}]
+expect text "16:21 in 9h"
+expect text "Sunset"
+# An event later today comes first; one only tomorrow doesn't.
+config events=[{"title":"Lunch","start":1797422400,"end":1797426000}]
+expect text "Lunch"
+config events=[{"title":"Standup","start":1797498000,"end":1797499800}]
+expect text "Sunset"
+config events=[] sun=[]
+expect image blank172x44
 # The local date uses the phone's offset: it's now 08:01 UTC Wednesday, still Tuesday in Hawaii (UTC−10).
 config utc_offset=-600
 expect text "TUE 15"
@@ -62,34 +74,22 @@ expect text "Lunch"
 # A long title is cut at a word boundary.
 config events=[{"title":"Quarterly planning review with the platform team","start":1797467400,"end":1797471000}]
 expect text "Quarterly planning"
-# The airport pill: category · ceiling · wind, when they fit.
-config wx={"apt":"KPAE","cat":"VFR","obs":1797411000,"ceil":"BKN045","wind":"27008","xw":"27 X0"}
+# The airport pill shows the phone's schedule (config.pills.wx; the phone fits the text): each entry from
+# its time on, so a forecast trend drops when it happens and an old report turns to "KPAE -" by itself.
+# It's 09:01 UTC; observed 08:46, trend at 09:30, out of date at 09:41. These steps take 56 minutes in all.
+config wx={"apt":"KPAE","obs":1797410760,"poll":0} pills={"wx":[[0,"MVFR · OVC015 > IFR 0930Z"],[1797413400,"MVFR · OVC015 · 18012"],[1797414060,"KPAE -"]]}
 expect image pill150x24
-expect text "VFR · BKN045 · 27008"
-config wx={"apt":"KPAE","cat":"MVFR","obs":1797411000,"ceil":"OVC015","wind":"18012","xw":"16R X5"}
+expect text "MVFR · OVC015 > IFR 0930Z"
+wait 30m
 expect text "MVFR · OVC015 · 18012"
-# Too long: VFR drops the ceiling first…
-config wx={"apt":"KPAE","cat":"VFR","obs":1797411000,"ceil":"BKN045","wind":"27015G25","xw":"27 X0G0"}
-expect text "VFR · 27015G25"
-# …and anything else drops the wind, keeping the ceiling that makes it IFR.
-config wx={"apt":"KPAE","cat":"IFR","obs":1797411000,"ceil":"OVC008","wind":"16014G21","xw":"16R X5G7"}
-expect text "IFR · OVC008"
-# No ceiling: category and wind.
-config wx={"apt":"KPAE","cat":"VFR","obs":1797411000,"ceil":"","wind":"VRB03","xw":""}
-expect text "VFR · VRB03"
-# 55 minutes after the observation the face shows the airport and "-" on its own (no phone needed)…
-# (It's 09:01 UTC; observed 08:46, so out of date at 09:41. These steps take 56 minutes in all.)
-config wx={"apt":"KPAE","cat":"VFR","obs":1797410760,"ceil":"","wind":"VRB03","xw":"","poll":0}
-wait 41m
-expect image pill150x24
+wait 11m
 expect text "KPAE -"
-expect no-text "VRB03"
-# …and asks the phone for a new report, then every 5 minutes while there isn't one.
+# …and asks the phone for a new report (wx.obs is out of date), then every 5 minutes while there isn't one.
 expect request wx_refresh
 wait 5m
 expect request wx_refresh
 # A new report shows at once.
-config wx={"apt":"KPAE","cat":"VFR","obs":1797414000,"ceil":"","wind":"VRB04","xw":"","poll":540}
+config wx={"apt":"KPAE","obs":1797414000,"poll":540} pills={"wx":[[0,"VFR · VRB04"],[1797417300,"KPAE -"]]}
 expect text "VFR · VRB04"
 # With poll set (the app's Update Every), the face asks that often even while the report is current.
 wait 10m
@@ -97,11 +97,8 @@ expect request wx_refresh
 # A wrist flick redraws and asks the phone for fresh data.
 event flick_away
 expect request face_refresh
-# An airport with no current report.
-config wx={"apt":"KXXX"}
-expect text "NO DATA"
 # Airport weather turned off: the second row hides again.
-config wx={}
+config wx={} pills={}
 expect image blank150x24
 # A button with an app assigned opens it (the phone sends the assignments with the watch's button setup).
 config button_assignments=[{"button_evt":"bottom_short_press_release","name":"shortcut5App"}]
@@ -131,39 +128,35 @@ expect hands 225.5 187
 # UTC again.
 config tz2={"label":"Z","offset":0}
 expect text "10Z"
-# Local weather beside the hub (10:31 UTC now), two pills the same size: the temperature and sky, and
-# the next rain as the time it starts…
-config utc_offset=0 local={"temp":"46°","sky":"CLOUDY","until":1797440400,"rain":[{"start":1797418800,"end":1797426900,"snow":false},{"start":1797433200,"end":1797436800,"snow":false}]}
+# Local weather beside the hub (10:31 UTC now): two pills the same size, scheduled by the phone like the
+# airport's (the rain countdown, the next shower and hiding old weather all happen on time by themselves).
+config pills={"temp":[[0,"46° CLOUDY"],[1797440400,""]],"rain":[[0,"RAIN 11:00"],[1797418800,"RAIN 3h"],[1797426900,"NO RAIN"],[1797440400,""]]}
 expect text "46° CLOUDY"
 expect text "RAIN 11:00"
 expect image pill84x24
-expect no-image pill56x24
-# …then, once it's raining, the time left in the card's steps (11:01; it stops at 13:15)…
 wait 30m
 expect text "RAIN 3h"
-wait 90m
-expect text "RAIN 50m"
-# …and when it stops, the next shower's start, with no phone needed (13:16).
-wait 45m
-expect text "RAIN 15:00"
-# After the last spell: NO RAIN (16:01)…
-wait 165m
+wait 135m
 expect text "NO RAIN"
-# …until the report runs out at 17:00, when both pills hide rather than show old weather.
-wait 60m
+wait 225m
 expect no-text "NO RAIN"
 expect no-text "46°"
 expect image blank84x24
-# Snow, still falling at the end of the forecast, and a sky word too long to fit beside the temperature.
-config local={"temp":"-12°","sky":"PT CLDY","rain":[{"start":1797460000,"end":0,"snow":true}]}
-expect text "SNOW"
-expect text "-12°"
-expect no-text "-12° PT CLDY"
-# No rain in the forecast; rain not known (only the temperature); weather off (neither).
-config local={"temp":"51°","sky":"CLEAR","rain":[]}
-expect text "NO RAIN"
-expect text "51° CLEAR"
-config local={"temp":"51°","sky":"CLEAR"}
-expect no-text "NO RAIN"
-config local={}
-expect no-text "51° CLEAR"
+# More Info (a button set to faceMore): every pill shows its second line if it has one, and the card the
+# event after next, for a minute or until pressed again.
+config pills={"date2":[[0,"WK 51"]],"wx":[[0,"VFR · VRB04"]],"wx2":[[0,"KPAE · A2994 · 05/03"]],"temp":[[0,"43° RAIN"]],"temp2":[[0,"H47 L38"]],"rain":[[0,"RAIN 2h"]]} events=[{"title":"Standup","start":1797498000,"end":1797499800},{"title":"Lunch","start":1797512400,"end":1797516000}] button_assignments=[{"button_evt":"middle_short_press_release","name":"faceMore"}]
+expect text "VFR · VRB04"
+expect text "Standup"
+press middle
+expect text "WK 51"
+expect text "KPAE · A2994 · 05/03"
+expect text "H47 L38"
+expect text "RAIN 2h"
+expect text "Lunch"
+press middle
+expect text "VFR · VRB04"
+expect text "Standup"
+press middle
+expect text "H47 L38"
+wait 2m
+expect text "43° RAIN"

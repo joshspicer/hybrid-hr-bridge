@@ -61,9 +61,10 @@ extension AppModel {
         let status: [String: Any] = [
             "customWatchFace._.config.icons": faceIcons(),
             "customWatchFace._.config.utc_offset": TimeZone.current.secondsFromGMT() / 60,
-            "customWatchFace._.config.hour24": !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a"),
+            "customWatchFace._.config.hour24": faceHour24,
             "customWatchFace._.config.wx": aviationWatchStatus(),
-            "customWatchFace._.config.local": localWeatherStatus(),
+            "customWatchFace._.config.pills": facePills(),
+            "customWatchFace._.config.sun": faceSunEvents(),
             "customWatchFace._.config.tz2": SecondZone.status(settings.secondZone, custom: settings.secondZoneLabel),
         ]
         // Sorted JSON, so nested dictionaries compare the same every time.
@@ -122,25 +123,6 @@ extension AppModel {
         try await install(data)
         settings.faceBuilds[name] = WatchFace.build(of: name)
         lastFaceStatus = "" // a reinstalled face starts from its defaults
-    }
-
-    /// The face's `local` value (apps/ataglance/app.js): the temperature and sky, and the rain and snow
-    /// spells (WeatherService.rainWindows) in unix seconds, so the face counts down by itself. `until`: the
-    /// face hides both pills then, if no newer report came (the phone was away). It's two to four hours
-    /// after the fetch, in 2-hour steps, so it changes, and the face is sent anything, at most every two
-    /// hours when nothing else did. Empty with weather off or nothing fetched yet.
-    func localWeatherStatus() -> [String: Any] {
-        let weather = services.weather
-        guard settings.weatherEnabled, let report = weather.lastReport, let at = weather.lastFetched else { return [:] }
-        let step = 7200
-        var out: [String: Any] = ["temp": "\(report.temperature)°", "sky": weather.lastSky,
-                                  "until": Int(at.timeIntervalSince1970) / step * step + 2 * step]
-        if let rain = weather.lastRain {
-            out["rain"] = rain.map { w -> [String: Any] in
-                ["start": Int(w.start.timeIntervalSince1970), "end": w.end.map { Int($0.timeIntervalSince1970) } ?? 0, "snow": w.snow]
-            }
-        }
-        return out
     }
 
     /// Sends the faces everything fresh: a new airport report (if one could be out), the calendar and the

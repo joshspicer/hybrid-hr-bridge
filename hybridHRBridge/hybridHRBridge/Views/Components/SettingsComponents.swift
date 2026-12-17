@@ -57,7 +57,7 @@ enum WatchAppName {
         "stopwatchApp": "Stopwatch", "timerApp": "Timer", "wellnessApp": "Wellness", "ringPhoneApp": "Find Phone",
         "workoutApp": "Workout", "notificationsPanelApp": "Notifications",
         "worldclockApp": "World Clock", "AlexaApp": "Alexa", "navigationApp": "Navigation", "settingApp": "Settings",
-        "faceRefresh": "Refresh Face", "faceZone": "Second Time Zone on Hands",
+        "faceRefresh": "Refresh Face", "faceZone": "Second Time Zone on Hands", "faceMore": "More Info",
     ]
 
     static func display(_ name: String) -> String {

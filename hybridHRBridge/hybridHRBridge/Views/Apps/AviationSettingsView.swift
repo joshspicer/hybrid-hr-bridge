@@ -66,6 +66,7 @@ struct AviationSettingsView: View {
                     Text(r.observed, format: .relative(presentation: .named))
                 }
                 if let c = r.ceiling { LabeledContent("Ceiling", value: "\(c.formatted()) ft") }
+                LabeledContent("Forecast", value: r.trend.map { "\($0.category) from \($0.text.split(separator: " ").last ?? "")" } ?? "No change in 6 hours")
                 if let s = r.windSpeed {
                     LabeledContent("Wind", value: (r.windDirection.map { String(format: "%03d°", $0) } ?? "Variable")
                                    + " at \(s) kt" + (r.windGust.map { ", gusting \($0)" } ?? ""))

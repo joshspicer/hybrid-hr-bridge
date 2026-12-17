@@ -19,8 +19,8 @@ struct AviationWeatherTests {
         #expect(r.visibility == 10)
         #expect(r.windDirection == 160 && r.windSpeed == 14 && r.windGust == 21)
         #expect(r.observed == Date(timeIntervalSince1970: 1_797_295_980))
-        #expect(r.watchJSON(runways: [])["cat"] as? String == "IFR")
-        #expect(r.watchJSON(runways: [])["ceil"] as? String == "BKN007")
+        #expect(r.watchJSON["obs"] as? Int == 1_797_295_980)
+        #expect(r.ceilingText == "BKN007")
     }
 
     /// The face's ceiling slot: the METAR layer, or the visibility when that alone keeps it below VFR.
@@ -72,7 +72,6 @@ struct AviationWeatherTests {
         #expect(w.gustCrosswind == 7)      // 21 sin 19°
         #expect(w.watchText == "16R X5G7")
         #expect(Runways.windText(report) == "16014G21")
-        #expect(report.watchJSON(runways: ends)["xw"] as? String == "16R X5G7")
     }
 
     @Test func windFromTheNorthPicks34() throws {

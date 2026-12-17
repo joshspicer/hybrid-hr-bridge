@@ -27,6 +27,8 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
     private(set) var lastRain: [RainWindow]?
     /// The current sky in a word or two for the watchface ("PT CLDY"; `watchText`).
     private(set) var lastSky = ""
+    /// Sunrises and sunsets from the last fetch, today and the next three days (the face's card).
+    private(set) var lastSun: [SunEvent] = []
 
     func requestPermission() { manager.requestWhenInUseAuthorization() }
 
@@ -35,10 +37,11 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
         if !refresh, let cached, Date().timeIntervalSince(cached.at) < 1800 { return cached.report }
         guard let location = await currentLocation() else { return cached?.report }
         do {
-            let (report, rain, sky) = try await fetch(location)
+            let (report, rain, sky, sun) = try await fetch(location)
             cached = (report, Date())
             lastRain = rain
             lastSky = sky
+            lastSun = sun
             return report
         } catch {
             log.warning("Weather", "fetch failed: \(error.localizedDescription)")
@@ -88,6 +91,7 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
             let time: [String]; let weather_code: [Int]
             let temperature_2m_max: [Double]; let temperature_2m_min: [Double]
             let precipitation_probability_max: [Int?]?
+            let sunrise: [String]?, sunset: [String]?   // local times, "2026-12-16T07:55"
         }
         struct Minutely: Decodable { let time: [String]; let precipitation: [Double?]; let snowfall: [Double?]? }
         let current: Current
@@ -96,14 +100,14 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
         let utc_offset_seconds: Int?
     }
 
-    private func fetch(_ location: CLLocation) async throws -> (WeatherReport, [RainWindow]?, String) {
+    private func fetch(_ location: CLLocation) async throws -> (WeatherReport, [RainWindow]?, String, [SunEvent]) {
         let lat = (location.coordinate.latitude * 100).rounded() / 100
         let lon = (location.coordinate.longitude * 100).rounded() / 100
         var c = URLComponents(string: "https://api.open-meteo.com/v1/forecast")!
         c.queryItems = [
             .init(name: "latitude", value: "\(lat)"), .init(name: "longitude", value: "\(lon)"),
             .init(name: "current", value: "temperature_2m,weather_code,is_day,uv_index"),
-            .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max"),
+            .init(name: "daily", value: "weather_code,temperature_2m_max,temperature_2m_min,precipitation_probability_max,sunrise,sunset"),
             .init(name: "minutely_15", value: "precipitation,snowfall"), .init(name: "forecast_minutely_15", value: "48"),
             .init(name: "timezone", value: "auto"), .init(name: "forecast_days", value: "4"),
             .init(name: "temperature_unit", value: useFahrenheit ? "fahrenheit" : "celsius"),
@@ -142,7 +146,10 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
             condition: condition, conditionText: Self.text(wmo: r.current.weather_code),
             rainChance: (r.daily.precipitation_probability_max?.first ?? nil) ?? 0,
             uvIndex: Int((r.current.uv_index ?? 0).rounded()), celsius: !useFahrenheit, forecast: forecast)
-        return (report, slots.map { Self.rainWindows($0, now: Date()) }, Self.watchText(wmo: r.current.weather_code))
+        let sun = (zip(r.daily.sunrise ?? [], r.daily.sunset ?? [])).flatMap { rise, set in
+            [slotTime.date(from: rise).map { SunEvent(at: $0, sunrise: true) }, slotTime.date(from: set).map { SunEvent(at: $0, sunrise: false) }]
+        }.compactMap { $0 }
+        return (report, slots.map { Self.rainWindows($0, now: Date()) }, Self.watchText(wmo: r.current.weather_code), sun)
     }
 
     /// The first `limit` spells of rain or snow in Open-Meteo's 15-minute forecast (`minutely_15`,
@@ -213,6 +220,9 @@ final class WeatherService: NSObject, CLLocationManagerDelegate {
 
 /// A spell of rain or snow: when it starts (earlier, if it's falling now) and stops (nil: not in the forecast).
 nonisolated struct RainWindow: Equatable, Sendable { var start: Date; var end: Date?; var snow = false }
+
+/// A sunrise or sunset (Open-Meteo `daily=sunrise,sunset`).
+nonisolated struct SunEvent: Equatable, Sendable { var at: Date; var sunrise: Bool }
 
 /// One 15-minute slot of Open-Meteo's forecast.
 nonisolated struct RainSlot: Sendable { var start: Date; var mm: Double; var snowCm = 0.0 }

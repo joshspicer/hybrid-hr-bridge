@@ -103,32 +103,40 @@ To add an icon:
 
 Older faces skip names they don't know.
 
-### Local rain and temperature
+### What the pills show
 
-Two pills beside the hub replace the old umbrella icon. They're the same size and mirrored across the hub,
-so the face stays symmetric whatever they say. Left: the next rain or snow, as the time it starts
-("RAIN 14:15", "SNOW 03:00"), then the time left once it has ("RAIN 2h", "RAIN 40m", in the event card's
-steps; "RAIN" with no end in the forecast), else "NO RAIN". Right: the temperature and sky ("43° CLOUDY"),
-just the temperature when both don't fit ("-12°").
+The phone builds each pill's text as a schedule (`Services/FacePills.swift`, `AppModel+FacePills.swift`):
+a list of "from this time, this text", sent as `config.pills` (apps/ataglance/README.md). The face shows
+the entry whose time has come, so countdowns, forecast trends and old reports change on time with the
+phone away, and the phone does the text fitting, where it can be tested. Schedules are built from the data
+alone, so the same report gives the same schedule and nothing is resent.
 
-The data comes from Open-Meteo (`WeatherService`): `minutely_15=precipitation,snowfall` for 12 hours. A slot
-with 0.1 mm or more is wet, a spell ends at the first dry half hour, and it's snow when the snowfall is at
-least a third of the water (`rainWindows`). The phone sends up to three spells as unix times in
-`config.local` (apps/ataglance/README.md), so the face counts down and moves on to the next shower by
-itself. It also sends `until`, two to four hours after the fetch: if no newer report has come by then (the
-phone was away), both pills hide rather than show old weather. The weather is fetched at most every 30
-minutes, when the face asks for an airport update or the phone refreshes it.
+- **Rain (left of the hub)** and **temperature (right):** two pills the same size, mirrored across the
+  hub. Rain: "RAIN 14:15" before it starts, the time left once it has ("RAIN 2h", "RAIN 40m"), "SNOW"
+  when the spell is mostly snow, then the next spell's start or "NO RAIN". Temperature: "43° CLOUDY", just
+  "43°" if both don't fit. From Open-Meteo's `minutely_15=precipitation,snowfall` (12 hours; a slot with
+  0.1 mm or more is wet, a spell ends at the first dry half hour, snow when its snowfall is at least a
+  third of the water: `WeatherService.rainWindows`). Both hide two to four hours after the fetch if no
+  newer one came (the phone was away). Fetched at most every 30 minutes, when the face asks for an
+  airport update or the phone refreshes.
+- **Sunrise and sunset** (Open-Meteo `daily=sunrise,sunset`, sent as `config.sun`): with no event left
+  today the card shows the next one ("16:21 in 2h / Sunset").
+- **More Info**, a button action (Watch ▸ Buttons): for a minute, or until pressed again, the pills show
+  their second line (week number, altimeter and temperature/dew point, today's rain chance, high and low)
+  and the card the event after next.
 
 ### Airport weather
 
-The face's flight pill shows category · ceiling · wind ("MVFR · OVC015 · 18012"). The ceiling is the METAR
-layer, or the visibility ("2SM") when that alone keeps the airport below VFR. The watch can't measure text,
-so `wx_line` in `app.js` estimates widths from glyph sizes measured on the real face. When the line doesn't
-fit, VFR drops the ceiling and anything else drops the wind. A report more than 55 minutes
+The face's flight pill shows category · ceiling · wind ("MVFR · OVC015 · 18012"), and the TAF's next
+category change in the next 6 hours until it happens ("MVFR > IFR 15Z"; only the forecast's main line, its
+base period, FM and BECMG groups, not TEMPO or PROB: `AviationForecast`). The ceiling is the METAR layer, or
+the visibility ("2SM") when that alone keeps the airport below VFR. The watch can't measure text, so
+`FacePills.airportLine` estimates widths from glyph sizes measured on the real face. When the line doesn't
+fit, the trend stays and VFR drops the ceiling first, anything else the wind. A report more than 55 minutes
 old shows the airport and "-" ("KPAE -"), decided on the watch. Set it up in Apps ▸ Included Watchface ▸ Airport Weather: the airport (default KPAE; "PAE" becomes
 "KPAE"), how often to check, and Refresh Now. The screen also shows the ceiling, the wind and the raw METAR.
 
-- Data: the [aviationweather.gov Data API](https://aviationweather.gov/data/api/) (`/api/data/metar?ids=…&format=json`),
+- Data: the [aviationweather.gov Data API](https://aviationweather.gov/data/api/) (`/api/data/metar?ids=…&format=json` and `/api/data/taf?ids=…&format=json`),
   no key. Its `fltCat` is used; if missing, the category is computed from ceiling and visibility.
 - When: the face asks the phone (`wx_refresh`) every Update Every minutes (sent as `wx.poll`), and once its
   report is out of date every 5 minutes (15 after half an hour) until a new one arrives. A request from the

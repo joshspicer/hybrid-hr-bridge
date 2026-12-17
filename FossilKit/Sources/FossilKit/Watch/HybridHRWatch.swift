@@ -51,7 +51,7 @@ public struct ButtonLayout: Codable, Sendable, Equatable {
 
     /// Button choices that are actions of the At a Glance face, not watch apps (apps/ataglance/app.js
     /// open_assigned). Only a custom face gets them; the watch's own button setup skips them.
-    public static let faceActions: Set<String> = ["faceRefresh", "faceZone"]
+    public static let faceActions: Set<String> = ["faceRefresh", "faceZone", "faceMore"]
 
     /// The watch only accepts installed apps for a button (overwriteButtons), so a factory default the
     /// watch doesn't have leaves that button dead. Seen on hardware (fw VA0.0.3.0r.v21): no weatherApp or

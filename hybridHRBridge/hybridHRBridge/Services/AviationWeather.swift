@@ -4,7 +4,8 @@ import Foundation
 ///   GET https://aviationweather.gov/api/data/metar?ids=KPAE&format=json
 /// Fields below are the ones seen in a real response (2026-12-15, KPAE):
 ///   icaoId, obsTime (unix s), fltCat ("VFR"/"MVFR"/"IFR"/"LIFR"), rawOb, wdir (degrees true or "VRB"),
-///   wspd, wgst (kt), visib (statute miles, number or "10+"), clouds [{cover, base (ft AGL)}].
+///   wspd, wgst (kt), visib (statute miles, number or "10+"), clouds [{cover, base (ft AGL)}], altim (hPa:
+///   1014), temp and dewp (°C, decimals: 3.3).
 /// An unknown station answers HTTP 204 with no body.
 struct AviationReport: Codable, Equatable, Sendable {
     var airport: String
@@ -18,13 +19,22 @@ struct AviationReport: Codable, Equatable, Sendable {
     var ceiling: Int?           // lowest BKN/OVC/OVX layer, ft AGL; nil = none
     var ceilingCover: String?   // that layer's cover ("BKN", "OVC", "OVX" = sky obscured)
     var fetched: Date
+    var altimeter: Double?      // hPa
+    var temperature: Double?    // °C
+    var dewpoint: Double?       // °C
+    var trend: AviationTrend?   // the TAF's next category change (AviationForecast)
 
-    /// What the watchface shows; `cat` is empty when the station has no report. `wind`, `ceil` and `xw`
-    /// (best runway and crosswind) are empty when unknown; faces from before they existed ignore them.
-    func watchJSON(runways: [RunwayEnd]) -> [String: Any] {
-        ["apt": airport, "cat": category, "obs": Int(observed.timeIntervalSince1970), "ceil": ceilingText,
-         "wind": Runways.windText(self), "xw": Runways.best(for: self, on: runways)?.watchText ?? ""]
+    /// "A2994": the altimeter setting in inches of mercury, as US METARs write it.
+    var altimeterText: String? { altimeter.map { String(format: "A%04d", Int(($0 * 0.0295300 * 100).rounded())) } }
+    /// "05/M02": temperature and dew point in whole °C, M for minus, as a METAR writes them.
+    var temperatureText: String? {
+        func c(_ v: Double) -> String { let r = Int(v.rounded()); return (r < 0 ? "M" : "") + String(format: "%02d", abs(r)) }
+        guard let temperature else { return nil }
+        return c(temperature) + "/" + (dewpoint.map(c) ?? "")
     }
+
+    /// What the watchface needs to ask for new reports on time (the text is in `FacePills.airport`).
+    var watchJSON: [String: Any] { ["apt": airport, "obs": Int(observed.timeIntervalSince1970)] }
 
     /// The ceiling as a METAR writes it ("OVC008"; an obscured sky is "VV002"), or with no ceiling the
     /// visibility when that's what keeps the airport below VFR ("2SM", "1/2SM"). Empty otherwise.
@@ -81,14 +91,24 @@ enum AviationWeather {
         return parse(first, fetched: Date())
     }
 
+    /// The lowest BKN/OVC/OVX layer of a METAR's or TAF period's `clouds`.
+    static func ceilingLayer(_ m: [String: Any]) -> [String: Any]? {
+        ((m["clouds"] as? [[String: Any]]) ?? [])
+            .filter { ["BKN", "OVC", "OVX"].contains($0["cover"] as? String ?? "") && $0["base"] is NSNumber }
+            .min { ($0["base"] as! NSNumber).intValue < ($1["base"] as! NSNumber).intValue }
+    }
+
+    /// `visib`: a number, or "10+" / "6+" (METAR / TAF).
+    static func visibility(_ m: [String: Any]) -> Double? {
+        (m["visib"] as? NSNumber)?.doubleValue
+            ?? (m["visib"] as? String).flatMap { Double($0.trimmingCharacters(in: CharacterSet(charactersIn: "+"))) }
+    }
+
     static func parse(_ m: [String: Any], fetched: Date) -> AviationReport {
         func int(_ key: String) -> Int? { (m[key] as? NSNumber)?.intValue }
-        let clouds = (m["clouds"] as? [[String: Any]]) ?? []
-        let layer = clouds.filter { ["BKN", "OVC", "OVX"].contains($0["cover"] as? String ?? "") && $0["base"] is NSNumber }
-            .min { ($0["base"] as! NSNumber).intValue < ($1["base"] as! NSNumber).intValue }
+        let layer = ceilingLayer(m)
         let ceiling = (layer?["base"] as? NSNumber)?.intValue
-        let visibility: Double? = (m["visib"] as? NSNumber)?.doubleValue
-            ?? (m["visib"] as? String).flatMap { Double($0.trimmingCharacters(in: CharacterSet(charactersIn: "+"))) }
+        let visibility = visibility(m)
         let category = (m["fltCat"] as? String).flatMap { $0.isEmpty ? nil : $0 }
             ?? flightCategory(ceiling: ceiling, visibility: visibility)
         return AviationReport(
@@ -96,7 +116,9 @@ enum AviationWeather {
             observed: Date(timeIntervalSince1970: (m["obsTime"] as? NSNumber)?.doubleValue ?? fetched.timeIntervalSince1970),
             category: category, raw: m["rawOb"] as? String ?? "",
             windDirection: int("wdir"), windSpeed: int("wspd"), windGust: int("wgst"),
-            visibility: visibility, ceiling: ceiling, ceilingCover: layer?["cover"] as? String, fetched: fetched)
+            visibility: visibility, ceiling: ceiling, ceilingCover: layer?["cover"] as? String, fetched: fetched,
+            altimeter: (m["altim"] as? NSNumber)?.doubleValue, temperature: (m["temp"] as? NSNumber)?.doubleValue,
+            dewpoint: (m["dewp"] as? NSNumber)?.doubleValue)
     }
 
     /// Flight categories as aviationweather.gov defines them, used only if the API leaves fltCat out:

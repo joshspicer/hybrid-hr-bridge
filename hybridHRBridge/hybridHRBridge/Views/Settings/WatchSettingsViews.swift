@@ -95,6 +95,7 @@ struct ButtonSettings: View {
             // Actions of the At a Glance face (FossilKit ButtonLayout.faceActions); other faces ignore them.
             Label("Refresh Face", systemImage: "arrow.clockwise").tag("faceRefresh")
             Label("Second Time Zone on Hands", systemImage: "globe").tag("faceZone")
+            Label("More Info", systemImage: "info.circle").tag("faceMore")
             Divider()
             ForEach(choices(current: value.wrappedValue), id: \.self) { name in
                 let missing = isMissing(name)

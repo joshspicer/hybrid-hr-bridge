@@ -15,21 +15,25 @@ HybridHRWatchfaceFactory and its start_app push). Keys:
               {"title", "start", "end", …}, start/end in unix seconds), soonest first. The face shows
               the first that hasn't started and moves on by itself when it starts, so it stays right
               even if the phone doesn't wake up for hours.
+  sun         sunrises and sunsets in the same format ({ start, title: "Sunset" }). With no event left
+              today the card shows the next of them today, or with no events at all the next one.
   hour24      true for 14:30, false for 2:30 (the phone's setting)
   icons       ["alarm", "focus", "phone_low", "watch_low"]: shown in that order; unknown names are skipped,
               so a newer phone app can't break an older face. The watch adds "no_phone" itself.
-  wx          airport weather: { apt: "KPAE", cat: "IFR", obs: unix seconds, wind: "16014G21",
-              ceil: "OVC008" (or the visibility, "2SM", when that's what makes it IFR; "" for none),
-              poll: seconds between asks for new weather }
-  local       local weather beside the hub: { temp: "46°", sky: "PT CLDY", until: unix seconds to hide both
-              pills at (no newer report: the phone was away), rain: the next spells of rain or snow,
-              [{ start, end (0: past the forecast), snow }] in unix seconds; [] none in 12 hours,
-              absent: not known }
+  wx          what the face needs to ask for airport reports: { apt: "KPAE", obs: unix seconds observed,
+              poll: seconds between asks }. Asks every poll, and every few minutes once obs is 55
+              minutes old. (The pill's text is in pills.)
+  pills       the pills' text as schedules the phone builds (FacePills.swift in the iPhone app):
+              { key: [[unix seconds, text], …] } in time order. The face shows the last entry whose time
+              has come; "" or no entry hides the pill. Keys: wx (airport: "MVFR · OVC015 > IFR 15Z", then
+              "KPAE -" once old), rain ("RAIN 14:15", "RAIN 2h", "NO RAIN"), temp ("43° CLOUDY"), and for
+              More Info date2 ("WK 51"), wx2 ("KPAE · A2994 · 05/03"), rain2 ("RAIN 60%"), temp2 ("H47 L38").
   tz2         second time zone for the hour pill: { label: "LON", offset: seconds east of UTC, until:
               unix seconds of its next offset change, next: the offset after it }, so the face stays right
               across a DST change without the phone. None, or label "Z": UTC ("14Z").
-  button_assignments  [{ button_evt: "bottom_short_press_release", name: "shortcut5App" }, …]. Two names
-              are actions of this face instead of apps: faceRefresh (as a wrist flick) and faceZone (the
-              hands show the second time zone for a few seconds).
+  button_assignments  [{ button_evt: "bottom_short_press_release", name: "shortcut5App" }, …]. Three names
+              are actions of this face instead of apps: faceRefresh (as a wrist flick), faceZone (the
+              hands show the second time zone for a few seconds) and faceMore (More Info: every pill shows
+              its "<key>2" line and the card the event after next, for a minute or until pressed again).
   start_app   open an app (kept from Gadgetbridge's face, so the iPhone app's "open on watch" works)
 ```

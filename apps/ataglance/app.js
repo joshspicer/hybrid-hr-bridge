@@ -45,18 +45,25 @@ return {
         return this.weekday(days) + ' ' + day
     },
     weekday: function (days) { return this.days[((days % 7) + 11) % 7] }, // 1970-01-01 was a Thursday
-    next_event: function () {
-        var now = get_unix_time()
+    local_day: function (t) { return Math.floor((t + this.offset_seconds()) / 86400) },
+    // The next event, or with skip 1 the one after. Sunrise and sunset (config.sun, same format) fill the
+    // card when no event is left today: the next of them today, else tomorrow's sunrise if nothing's ahead.
+    next_event: function (skip) {
+        var now = get_unix_time(), today = this.local_day(now), found = [], sun = this.config.sun || []
         var list = this.config.events || []
-        for (var i = 0; i < list.length; i++) {
-            if (list[i] && list[i].start > now) return list[i]
+        for (var i = 0; i < list.length; i++) if (list[i] && list[i].start > now) found.push(list[i])
+        for (var j = 0; j < sun.length; j++) {
+            var s = sun[j]
+            if (!s || s.start <= now || (found.length && this.local_day(found[0].start) === today)) continue
+            if (this.local_day(s.start) === today) { found.unshift(s); break }
+            if (!found.length) { found.push(s); break }
         }
-        return undefined
+        return found[skip || 0]
     },
     // The next event as a "when" line ("13:30 in 4h" today, "TUE 13:30" on a later day) and its title
     // on one line, cut at a word boundary if it's longer. shown: false = no card.
     next_event_lines: function () {
-        var e = this.next_event()
+        var e = this.next_event(this.more_until > get_unix_time() ? 1 : 0) || this.next_event()
         if (!e) return { shown: false, when: ' ', title: ' ' }
         var day = Math.floor((e.start + this.offset_seconds()) / 86400)
         var today = Math.floor((get_unix_time() + this.offset_seconds()) / 86400)
@@ -72,47 +79,35 @@ return {
         if (this.config.hour24 === false) h = (h + 11) % 12 + 1
         return localization_snprintf(this.config.hour24 === false ? '%d:%02d' : '%02d:%02d', h, m)
     },
-    // Local weather beside the hub (config.local), two pills the same size so the face stays symmetric.
-    // Right: the temperature and sky ("43° CLOUDY"; just "43°" if both don't fit). Left: the next rain or
-    // snow, as the time it starts ("RAIN 14:15", "SNOW 03:00") or, once it has, the time left in the event
-    // card's steps ("RAIN 2h", "RAIN 40m"; just "RAIN" with no end in the forecast), else "NO RAIN". The
-    // phone sends the times, so this carries on with the phone away, onto the next spell when one ends,
-    // until `until`, when both hide rather than show old weather.
-    local_lines: function () {
-        var l = this.config.local || {}
-        if (!l.temp || (l.until && get_unix_time() >= l.until)) return { temp: '', rain: '' }
-        var temp = String(l.temp)
-        if (l.sky && this.text_width(temp + ' ' + l.sky) <= this.pill_room) temp += ' ' + l.sky
-        return { temp: temp, rain: this.rain_text() }
-    },
-    pill_room: 70, // inside the 84 px pills: 84 - 2 * LINE_PAD, less 2 for error
-    // The spell falling now or next (null: none; undefined: not known).
-    next_rain: function () {
-        var list = (this.config.local || {}).rain, now = get_unix_time()
-        if (!list) return undefined
-        for (var i = 0; i < list.length; i++) {
-            if (list[i] && list[i].start && (!list[i].end || list[i].end > now)) return list[i]
+    // Pills the phone schedules (config.pills, README.md): per pill, [[unix seconds, text], …] in time
+    // order; the last entry whose time has come shows ('' hides the pill). Countdowns, forecast trends
+    // and old reports change on time with the phone away. With More Info on, "<key>2" shows if it has text.
+    pill_text: function (key) {
+        var all = this.config.pills || {}, now = get_unix_time(), text = ''
+        var lists = this.more_until > now ? [all[key + '2'], all[key]] : [all[key]]
+        for (var k = 0; k < lists.length && !text; k++) {
+            for (var i = 0, l = lists[k] || []; i < l.length && l[i][0] <= now; i++) text = String(l[i][1])
         }
-        return null
+        return text
     },
-    rain_text: function () {
-        var w = this.next_rain(), now = get_unix_time()
-        if (w === undefined) return ''
-        if (w === null) return 'NO RAIN'
-        var word = w.snow ? 'SNOW' : 'RAIN'
-        if (now < w.start) return word + ' ' + this.clock_text(w.start)
-        return w.end ? word + ' ' + this.countdown(w.end - now) : word
-    },
-    // Seconds until a weather pill's text changes (0: it won't): a spell starting, its countdown stepping
-    // or ending, or the report running out.
-    local_change: function () {
-        var l = this.config.local || {}, now = get_unix_time(), wait = 0
-        var soonest = function (s) { if (s > 0 && (wait === 0 || s < wait)) wait = s }
-        if (l.until) soonest(l.until - now)
-        var w = this.next_rain()
-        if (w && now < w.start) soonest(w.start - now)
-        else if (w && w.end > now) soonest(Math.min(this.countdown_change(w.end - now), w.end - now))
+    // Seconds until any scheduled pill or More Info changes (0: none will).
+    pills_change: function () {
+        var all = this.config.pills || {}, now = get_unix_time(), wait = this.more_until > now ? this.more_until - now : 0
+        for (var key in all) {
+            for (var i = 0, l = all[key] || []; i < l.length; i++) {
+                if (l[i][0] > now) { if (!wait || l[i][0] - now < wait) wait = l[i][0] - now; break }
+            }
+        }
         return wait
+    },
+    // More Info (a button set to faceMore): every pill shows its second line, and the card the event after
+    // next, for a minute or until pressed again.
+    more_until: 0,
+    toggle_more: function (response) {
+        var now = get_unix_time()
+        this.more_until = this.more_until > now ? 0 : now + 60
+        this.draw(response, false)
+        this.schedule_tick()
     },
     // Coarse on purpose, so the e-ink redraws rarely: whole hours (rounded up), then 10-minute steps in
     // the last hour. countdown_change says how many seconds until the text changes.
@@ -165,42 +160,6 @@ return {
         var wx = this.config.wx
         return wx && wx.obs ? Number(wx.obs) + this.wx_max_age : 0
     },
-    // { shown, line }: the airport pill. Out of date it reads "KPAE -" until the phone sends a new report.
-    wx_lines: function () {
-        var wx = this.config.wx
-        if (!wx || !wx.apt) return { shown: false, line: ' ' }
-        if (!wx.cat) return { shown: true, line: 'NO DATA' }
-        if (get_unix_time() >= this.wx_stale_at()) return { shown: true, line: wx.apt + ' -' }
-        return { shown: true, line: this.wx_line(wx) }
-    },
-    // "VFR · BKN045 · 27008": category, ceiling, wind, as many as fit. When they don't, VFR drops the ceiling
-    // first (it rarely matters then) and anything else drops the wind (the ceiling is why it isn't VFR).
-    wx_line: function (wx) {
-        var cat = String(wx.cat), ceil = String(wx.ceil || ''), wind = String(wx.wind || '')
-        var order = cat === 'VFR' ? [cat, wind, ceil] : [cat, ceil, wind]
-        var keep = []
-        for (var i = 0; i < order.length; i++) if (order[i]) keep.push(order[i])
-        while (keep.length > 1 && this.text_width(this.wx_join(keep, [cat, ceil, wind])) > this.wx_room) keep.pop()
-        return this.wx_join(keep, [cat, ceil, wind])
-    },
-    wx_join: function (keep, order) {
-        var out = []
-        for (var i = 0; i < order.length; i++) if (order[i] && keep.indexOf(order[i]) >= 0) out.push(order[i])
-        return out.join(' \u00b7 ')
-    },
-    // The joined pill's text room (art/layouts.py WX_W - 2 * LINE_PAD = 138, less 2 for error), and the
-    // watch font's widths at 13 ppem, measured from photos of the face (2026-12-15): most capitals and
-    // digits 7.3 px, M and W wider.
-    wx_room: 136,
-    text_width: function (s) {
-        var w = 0
-        for (var i = 0; i < s.length; i++) {
-            var c = s.charAt(i)
-            w += c === ' ' || c === '\u00b0' ? 3.5 : c === '\u00b7' || c === 'I' ? 3.5 : c === '/' || c === '-' ? 5
-                : c === 'M' || c === 'W' ? 9.5 : 7.3
-        }
-        return w
-    },
     // iOS doesn't let the phone app run timers in the background, but a request from the watch wakes it (as
     // a flick does). So the face asks for new weather every wx.poll seconds (the app's Update Every), and
     // once its report is out of date every 5 minutes (15 after half an hour) until a new one comes. The
@@ -236,29 +195,28 @@ return {
         if (stale > now) wait = Math.min(wait, stale - now)
         var ask = this.wx_next_ask()
         if (ask > now) wait = Math.min(wait, ask - now)
-        var here = this.local_change()
-        if (here > 0) wait = Math.min(wait, here)
+        var pills = this.pills_change()
+        if (pills > 0) wait = Math.min(wait, pills)
         stop_timer(this.node_name, 'tick')
         start_timer(this.node_name, 'tick', (wait + 1) * 1000)
     },
     draw: function (response, force) {
         var icons = this.icons()
         var lines = this.next_event_lines()
-        var wx = this.wx_lines()
-        var here = this.local_lines()
+        var p = { wx: this.pill_text('wx'), rain: this.pill_text('rain'), temp: this.pill_text('temp') }
         var f = this.frames
         var info = {
             json_file: 'face_' + icons.length,
-            date: this.date_text(),
+            date: this.pill_text('date') || this.date_text(),
             utc: this.zone_text(),
-            wx_line: wx.line,
-            rain: here.rain || ' ',
-            temp: here.temp || ' ',
+            wx_line: p.wx || ' ',
+            rain: p.rain || ' ',
+            temp: p.temp || ' ',
             when: lines.when,
             title: lines.title,
-            f_wx: this.frame('pill', f.wx, wx.shown),
-            f_rain: this.frame('pill', f.rain, here.rain !== ''),
-            f_temp: this.frame('pill', f.temp, here.temp !== ''),
+            f_wx: this.frame('pill', f.wx, p.wx !== ''),
+            f_rain: this.frame('pill', f.rain, p.rain !== ''),
+            f_temp: this.frame('pill', f.temp, p.temp !== ''),
             f_card: this.frame('card', f.card, lines.shown)
         }
         for (var i = 0; i < icons.length; i++) info['ic' + i] = icons[i]
@@ -308,6 +266,7 @@ return {
                 var name = list[i].name
                 if (name === 'faceRefresh') this.refresh(response)
                 else if (name === 'faceZone') this.show_zone(response)
+                else if (name === 'faceMore') this.toggle_more(response)
                 else response.open_app(name)
                 return true
             }
