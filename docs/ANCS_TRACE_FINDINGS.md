@@ -135,11 +135,44 @@ Open hypotheses for why the watch drops it, each testable:
    0x0800, or a Fossil-app-specific file). Fossil's iOS app may set it; Gadgetbridge (Android) never
    would.
 3. The filter is matched, but the entry needs a field the Android format lacks, or the icon must exist.
+   Rounds M1 and M2 (section 6) tested hash variants and text fields: none matched.
 4. ~~Control~~ **Done, 06:32:38:** a proprietary-protocol notification (PlayTextNotification, as
    Gadgetbridge sends) tagged `com.apple.MobileSMS` (dev server `POST /notify`) **is shown** (buzz and
    text). So the filter entry is valid and only the ANCS path drops the notification. In that path the
    app sends the package CRC itself; on the ANCS path the watch has to derive a key from the
    AppIdentifier on its own, and that key is evidently not zlib CRC32 of the identifier.
+
+## 6. Key-finding rounds (07:00, same day)
+
+Each round put a filter, then a real iMessage was sent to the locked phone (traces ancs-trace-6/7).
+
+| Round | Filter entries for `com.apple.MobileSMS` | iOS forwarded? | Watch fetched attributes? | Shown? |
+|---|---|---|---|---|
+| Our app (local notification, 06:48) | 9 hash variants of our bundle ID | **No**: iOS delivered it on the phone but sent no ANCS event | n/a | no |
+| M1, 06:56:35 | CRC32, CRC32+NUL, lowercase, JAMCRC, byte-swapped, CRC-32C, MPEG-2, BZIP2, init-0 | yes (06:56:45, 06:57:02, 06:57:14) | yes, all | no |
+| M2, 07:00:33 | text fields `01` PACKAGE_NAME and/or `81` APP_DISPLAY_NAME ("Messages"), with and without NUL | yes (07:01:09, 07:01:14) | yes, all | no |
+
+- M2's field IDs come from Gadgetbridge `NotificationFilterPutRequest.PacketID` (defined, never sent).
+  The watch accepted the file (put status 0) and stored it byte for byte (read back from 0x0C00).
+- After each fetch the watch only asks for a faster connection (L2CAP 0x12: 70–100 ms, latency 0).
+  No Fossil-protocol traffic follows, so whatever it decides happens on the watch.
+- Chess and USPS notifications (07:02, 07:11, not in any filter) were fetched the same way.
+- **Our own app's notifications are not forwarded over ANCS at all**, so tests must use another app.
+- Conclusion: guessing filter keys is not converging. No further hash rounds; the next steps must come
+  from data on the watch or a documented source.
+
+## 7. What the watch's own files say (read-only, 07:29)
+
+- **Configuration 0x0800** (authenticated `FileEncryptedGet`): **vibration strength 0 (off)**, while
+  the app's saved setting is 75. The app only writes configuration when a setting changes, so 75 was
+  likely never written. A silent watch makes an on-screen-only notification easy to miss; this must be
+  ruled out before anything else (set vibration in the app, read 0x0800 back, send an iMessage).
+- Items Gadgetbridge does not name: 0x01 (7 bytes), 0x04, 0x05, 0x08 (u32), 0x06, 0x07 (u16),
+  0x0F (8 bytes, zero), 0x12 (1 byte, 0), 0x15 (12 bytes, zero), 0x16 (u16). Their values look like a
+  profile and daily activity counters and goals, not switches. Unverified; left untouched.
+- **Device info 0x0B00**: item 0x0C lists the configuration IDs the firmware supports (exactly the
+  ones above); item 0x0A gives file-format versions, notification filter **2.0**, which matches the
+  header we write. Nothing in it names ANCS or a phone platform.
 
 ## Other observations
 

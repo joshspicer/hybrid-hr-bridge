@@ -87,11 +87,22 @@ public struct NotificationFilter: Equatable, Sendable {
     public var packageName: String
     public var iconName: String
     public var packageCRC: UInt32
+    /// Optional text fields the format defines but Gadgetbridge (Android) never sends: PACKAGE_NAME (0x01)
+    /// and APP_DISPLAY_NAME (0x81), from NotificationFilterPutRequest.PacketID. Under test as what the
+    /// watch matches iOS (ANCS) notifications against: their AppIdentifier and app DisplayName.
+    public var nameField: String?
+    public var displayNameField: String?
+    /// Whether those text fields end in a NUL byte (as icon names do).
+    public var nulTerminated: Bool
 
-    public init(packageName: String, iconName: String, packageCRC: UInt32? = nil) {
+    public init(packageName: String, iconName: String, packageCRC: UInt32? = nil,
+                nameField: String? = nil, displayNameField: String? = nil, nulTerminated: Bool = true) {
         self.packageName = packageName
         self.iconName = iconName
         self.packageCRC = packageCRC ?? NotificationPayload.packageCRC(packageName)
+        self.nameField = nameField
+        self.displayNameField = displayNameField
+        self.nulTerminated = nulTerminated
     }
 
     public static let generic = NotificationFilter(packageName: "generic", iconName: "general_white.bin")
@@ -99,14 +110,18 @@ public struct NotificationFilter: Equatable, Sendable {
 
     /// Source: NotificationFilterPutHRRequest.createFile
     public static func encode(_ filters: [NotificationFilter]) -> Data {
-        var w = ByteWriter()
+        var out = ByteWriter()
         for f in filters {
             let isCall = f.packageName == "call"
-            var entryLength = f.iconName.isEmpty ? 12 : f.iconName.utf8.count + 18
-            if isCall { entryLength += 44 }
-            w.u16(UInt16(entryLength))
+            var w = ByteWriter()
+            func text(_ id: UInt8, _ s: String) {
+                let bytes = Array(s.utf8) + (f.nulTerminated ? [0] : [])
+                w.u8(id); w.u8(UInt8(bytes.count)); bytes.forEach { w.u8($0) }
+            }
+            if let name = f.nameField { text(0x01, name) }   // PACKAGE_NAME
             w.u8(0x04); w.u8(4); w.u32(f.packageCRC)          // PACKAGE_NAME_CRC
             w.u8(0x80); w.u8(1); w.u8(0)                     // GROUP_ID
+            if let display = f.displayNameField { text(0x81, display) } // APP_DISPLAY_NAME
             w.u8(0xC1); w.u8(1); w.u8(0xFF)                  // PRIORITY
             if isCall {
                 let incoming = "icIncomingCall.icon", missed = "icMissedCall.icon"
@@ -118,8 +133,10 @@ public struct NotificationFilter: Equatable, Sendable {
                 w.u8(0x82); w.u8(UInt8(f.iconName.utf8.count + 4))
                 w.u8(0xFF); w.u8(0x00); w.u8(UInt8(f.iconName.utf8.count + 1)); w.cString(f.iconName)
             }
+            out.u16(UInt16(w.data.count)) // entry length: 12 + icon (name + 6), +44 for call's three icons
+            out.bytes(w.data)
         }
-        return w.data
+        return out.data
     }
 }
 

@@ -155,7 +155,7 @@ final class DevServer: ModelLinked {
                 let obj = (try? JSONSerialization.jsonObject(with: req.body) as? [String: String]) ?? [:]
                 try await model.sendNotification(app: obj["app"] ?? "generic", sender: obj["sender"] ?? "hrtool", message: obj["message"] ?? "Hello from hrtool")
                 return .text(200, "sent\n")
-            case ("POST", "/notify/filters"), ("POST", "/notify/local"):
+            case ("POST", "/notify/filters"), ("POST", "/notify/local"), ("GET", "/notify/status"), ("GET", "/notify/config"):
                 return try await notificationLab(req, model)
             case ("POST", "/notify/clear"):
                 let count = model.sentNotificationIDs.count
