@@ -132,9 +132,11 @@ Open hypotheses for why the watch drops it, each testable:
    0x0800, or a Fossil-app-specific file). Fossil's iOS app may set it; Gadgetbridge (Android) never
    would.
 3. The filter is matched, but the entry needs a field the Android format lacks, or the icon must exist.
-4. Control: a proprietary-protocol notification (PlayTextNotification, as Gadgetbridge sends) tagged
-   `com.apple.MobileSMS` (dev server `POST /notify`). If it shows, the filter entry itself is fine and
-   only the ANCS path differs.
+4. ~~Control~~ **Done, 06:32:38:** a proprietary-protocol notification (PlayTextNotification, as
+   Gadgetbridge sends) tagged `com.apple.MobileSMS` (dev server `POST /notify`) **is shown** (buzz and
+   text). So the filter entry is valid and only the ANCS path drops the notification. In that path the
+   app sends the package CRC itself; on the ANCS path the watch has to derive a key from the
+   AppIdentifier on its own, and that key is evidently not zlib CRC32 of the identifier.
 
 ## Other observations
 
