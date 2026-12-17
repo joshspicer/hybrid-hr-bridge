@@ -7,6 +7,7 @@
 	objects = {
 
 /* Begin PBXBuildFile section */
+		BACKUPW0001 /* BackupAlarmWidget.appex in Embed Foundation Extensions */ = {isa = PBXBuildFile; fileRef = BACKUPW0002 /* BackupAlarmWidget.appex */; settings = {ATTRIBUTES = (RemoveHeadersOnCopy, ); }; };
 		FOSSILKIT001 /* FossilKit in Frameworks */ = {isa = PBXBuildFile; productRef = FOSSILKIT011 /* FossilKit */; };
 		FOSSILKIT002 /* FossilBLE in Frameworks */ = {isa = PBXBuildFile; productRef = FOSSILKIT012 /* FossilBLE */; };
 		FOSSILKIT003 /* FossilSimulator in Frameworks */ = {isa = PBXBuildFile; productRef = FOSSILKIT013 /* FossilSimulator */; };
@@ -28,13 +29,45 @@
 			remoteGlobalIDString = 0A1953662F103FA60019845C;
 			remoteInfo = hybridHRBridge;
 		};
+		BACKUPW0003 /* PBXContainerItemProxy */ = {
+			isa = PBXContainerItemProxy;
+			containerPortal = 0A19535F2F103FA60019845C /* Project object */;
+			proxyType = 1;
+			remoteGlobalIDString = BACKUPW0010;
+			remoteInfo = BackupAlarmWidget;
+		};
 /* End PBXContainerItemProxy section */
+
+/* Begin PBXCopyFilesBuildPhase section */
+		BACKUPW0004 /* Embed Foundation Extensions */ = {
+			isa = PBXCopyFilesBuildPhase;
+			buildActionMask = 2147483647;
+			dstPath = "";
+			dstSubfolderSpec = 13;
+			files = (
+				BACKUPW0001 /* BackupAlarmWidget.appex in Embed Foundation Extensions */,
+			);
+			name = "Embed Foundation Extensions";
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+/* End PBXCopyFilesBuildPhase section */
 
 /* Begin PBXFileReference section */
 		0A1953672F103FA60019845C /* hybridHRBridge.app */ = {isa = PBXFileReference; explicitFileType = wrapper.application; includeInIndex = 0; path = hybridHRBridge.app; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A1953742F103FA70019845C /* hybridHRBridgeTests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = hybridHRBridgeTests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
 		0A19537E2F103FA70019845C /* hybridHRBridgeUITests.xctest */ = {isa = PBXFileReference; explicitFileType = wrapper.cfbundle; includeInIndex = 0; path = hybridHRBridgeUITests.xctest; sourceTree = BUILT_PRODUCTS_DIR; };
+		BACKUPW0002 /* BackupAlarmWidget.appex */ = {isa = PBXFileReference; explicitFileType = "wrapper.app-extension"; includeInIndex = 0; path = BackupAlarmWidget.appex; sourceTree = BUILT_PRODUCTS_DIR; };
 /* End PBXFileReference section */
+
+/* Begin PBXFileSystemSynchronizedBuildFileExceptionSet section */
+		BACKUPW0005 /* Exceptions for "BackupAlarmWidget" folder in "BackupAlarmWidget" target */ = {
+			isa = PBXFileSystemSynchronizedBuildFileExceptionSet;
+			membershipExceptions = (
+				Info.plist,
+			);
+			target = BACKUPW0010 /* BackupAlarmWidget */;
+		};
+/* End PBXFileSystemSynchronizedBuildFileExceptionSet section */
 
 /* Begin PBXFileSystemSynchronizedRootGroup section */
 		0A1953692F103FA60019845C /* hybridHRBridge */ = {
@@ -50,6 +83,19 @@
 		0A1953812F103FA70019845C /* hybridHRBridgeUITests */ = {
 			isa = PBXFileSystemSynchronizedRootGroup;
 			path = hybridHRBridgeUITests;
+			sourceTree = "<group>";
+		};
+		BACKUPW0006 /* BackupAlarmShared */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			path = BackupAlarmShared;
+			sourceTree = "<group>";
+		};
+		BACKUPW0007 /* BackupAlarmWidget */ = {
+			isa = PBXFileSystemSynchronizedRootGroup;
+			exceptions = (
+				BACKUPW0005 /* Exceptions for "BackupAlarmWidget" folder in "BackupAlarmWidget" target */,
+			);
+			path = BackupAlarmWidget;
 			sourceTree = "<group>";
 		};
 /* End PBXFileSystemSynchronizedRootGroup section */
@@ -80,6 +126,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BACKUPW0011 /* Frameworks */ = {
+			isa = PBXFrameworksBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXFrameworksBuildPhase section */
 
 /* Begin PBXGroup section */
@@ -89,6 +142,8 @@
 				0A1953692F103FA60019845C /* hybridHRBridge */,
 				0A1953772F103FA70019845C /* hybridHRBridgeTests */,
 				0A1953812F103FA70019845C /* hybridHRBridgeUITests */,
+				BACKUPW0006 /* BackupAlarmShared */,
+				BACKUPW0007 /* BackupAlarmWidget */,
 				0A1953682F103FA60019845C /* Products */,
 			);
 			sourceTree = "<group>";
@@ -99,6 +154,7 @@
 				0A1953672F103FA60019845C /* hybridHRBridge.app */,
 				0A1953742F103FA70019845C /* hybridHRBridgeTests.xctest */,
 				0A19537E2F103FA70019845C /* hybridHRBridgeUITests.xctest */,
+				BACKUPW0002 /* BackupAlarmWidget.appex */,
 			);
 			name = Products;
 			sourceTree = "<group>";
@@ -113,13 +169,16 @@
 				0A1953632F103FA60019845C /* Sources */,
 				0A1953642F103FA60019845C /* Frameworks */,
 				0A1953652F103FA60019845C /* Resources */,
+				BACKUPW0004 /* Embed Foundation Extensions */,
 			);
 			buildRules = (
 			);
 			dependencies = (
+				BACKUPW0009 /* PBXTargetDependency */,
 			);
 			fileSystemSynchronizedGroups = (
 				0A1953692F103FA60019845C /* hybridHRBridge */,
+				BACKUPW0006 /* BackupAlarmShared */,
 			);
 			name = hybridHRBridge;
 			packageProductDependencies = (
@@ -178,6 +237,29 @@
 			productReference = 0A19537E2F103FA70019845C /* hybridHRBridgeUITests.xctest */;
 			productType = "com.apple.product-type.bundle.ui-testing";
 		};
+		BACKUPW0010 /* BackupAlarmWidget */ = {
+			isa = PBXNativeTarget;
+			buildConfigurationList = BACKUPW0014 /* Build configuration list for PBXNativeTarget "BackupAlarmWidget" */;
+			buildPhases = (
+				BACKUPW0012 /* Sources */,
+				BACKUPW0011 /* Frameworks */,
+				BACKUPW0013 /* Resources */,
+			);
+			buildRules = (
+			);
+			dependencies = (
+			);
+			fileSystemSynchronizedGroups = (
+				BACKUPW0006 /* BackupAlarmShared */,
+				BACKUPW0007 /* BackupAlarmWidget */,
+			);
+			name = BackupAlarmWidget;
+			packageProductDependencies = (
+			);
+			productName = BackupAlarmWidget;
+			productReference = BACKUPW0002 /* BackupAlarmWidget.appex */;
+			productType = "com.apple.product-type.app-extension";
+		};
 /* End PBXNativeTarget section */
 
 /* Begin PBXProject section */
@@ -198,6 +280,9 @@
 					0A19537D2F103FA70019845C = {
 						CreatedOnToolsVersion = 26.0.1;
 						TestTargetID = 0A1953662F103FA60019845C;
+					};
+					BACKUPW0010 = {
+						CreatedOnToolsVersion = 27.2;
 					};
 				};
 			};
@@ -222,6 +307,7 @@
 				0A1953662F103FA60019845C /* hybridHRBridge */,
 				0A1953732F103FA70019845C /* hybridHRBridgeTests */,
 				0A19537D2F103FA70019845C /* hybridHRBridgeUITests */,
+				BACKUPW0010 /* BackupAlarmWidget */,
 			);
 		};
 /* End PBXProject section */
@@ -242,6 +328,13 @@
 			runOnlyForDeploymentPostprocessing = 0;
 		};
 		0A19537C2F103FA70019845C /* Resources */ = {
+			isa = PBXResourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
+		BACKUPW0013 /* Resources */ = {
 			isa = PBXResourcesBuildPhase;
 			buildActionMask = 2147483647;
 			files = (
@@ -272,6 +365,13 @@
 			);
 			runOnlyForDeploymentPostprocessing = 0;
 		};
+		BACKUPW0012 /* Sources */ = {
+			isa = PBXSourcesBuildPhase;
+			buildActionMask = 2147483647;
+			files = (
+			);
+			runOnlyForDeploymentPostprocessing = 0;
+		};
 /* End PBXSourcesBuildPhase section */
 
 /* Begin PBXTargetDependency section */
@@ -284,6 +384,11 @@
 			isa = PBXTargetDependency;
 			target = 0A1953662F103FA60019845C /* hybridHRBridge */;
 			targetProxy = 0A19537F2F103FA70019845C /* PBXContainerItemProxy */;
+		};
+		BACKUPW0009 /* PBXTargetDependency */ = {
+			isa = PBXTargetDependency;
+			target = BACKUPW0010 /* BackupAlarmWidget */;
+			targetProxy = BACKUPW0003 /* PBXContainerItemProxy */;
 		};
 /* End PBXTargetDependency section */
 
@@ -420,8 +525,8 @@
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Lets the music controls on your watch play, pause and skip in the Music app.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
 				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
-				INFOPLIST_KEY_NSFocusStatusUsageDescription = "Shows a moon on the At a Glance watchface while a Focus is on.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming events are sent to watchfaces that show your calendar.";
+				INFOPLIST_KEY_NSFocusStatusUsageDescription = "Shows a moon on the At a Glance watchface while a Focus is on.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Hybrid HR Bridge checks which activity it has already saved to Apple Health.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Steps, heart rate and workouts recorded by your watch are saved to Apple Health.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The optional developer server lets hrtool on your Mac install apps on your watch over Wi-Fi.";
@@ -477,8 +582,8 @@
 				INFOPLIST_KEY_NSAppleMusicUsageDescription = "Lets the music controls on your watch play, pause and skip in the Music app.";
 				INFOPLIST_KEY_NSBluetoothAlwaysUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
 				INFOPLIST_KEY_NSBluetoothPeripheralUsageDescription = "Hybrid HR Bridge needs Bluetooth to communicate with your Fossil/Skagen watch.";
-				INFOPLIST_KEY_NSFocusStatusUsageDescription = "Shows a moon on the At a Glance watchface while a Focus is on.";
 				INFOPLIST_KEY_NSCalendarsFullAccessUsageDescription = "Upcoming events are sent to watchfaces that show your calendar.";
+				INFOPLIST_KEY_NSFocusStatusUsageDescription = "Shows a moon on the At a Glance watchface while a Focus is on.";
 				INFOPLIST_KEY_NSHealthShareUsageDescription = "Hybrid HR Bridge checks which activity it has already saved to Apple Health.";
 				INFOPLIST_KEY_NSHealthUpdateUsageDescription = "Steps, heart rate and workouts recorded by your watch are saved to Apple Health.";
 				INFOPLIST_KEY_NSLocalNetworkUsageDescription = "The optional developer server lets hrtool on your Mac install apps on your watch over Wi-Fi.";
@@ -618,6 +723,68 @@
 			};
 			name = Release;
 		};
+		BACKUPW0015 /* Debug */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N7C8DEK852;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BackupAlarmWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Backup Alarm";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.joshspicer.hybridHRBridge.BackupAlarmWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Debug;
+		};
+		BACKUPW0016 /* Release */ = {
+			isa = XCBuildConfiguration;
+			buildSettings = {
+				CODE_SIGN_STYLE = Automatic;
+				CURRENT_PROJECT_VERSION = 1;
+				DEVELOPMENT_TEAM = N7C8DEK852;
+				GENERATE_INFOPLIST_FILE = YES;
+				INFOPLIST_FILE = BackupAlarmWidget/Info.plist;
+				INFOPLIST_KEY_CFBundleDisplayName = "Backup Alarm";
+				INFOPLIST_KEY_NSHumanReadableCopyright = "";
+				IPHONEOS_DEPLOYMENT_TARGET = 26.0;
+				LD_RUNPATH_SEARCH_PATHS = (
+					"$(inherited)",
+					"@executable_path/Frameworks",
+					"@executable_path/../../Frameworks",
+				);
+				MARKETING_VERSION = 1.0;
+				PRODUCT_BUNDLE_IDENTIFIER = com.joshspicer.hybridHRBridge.BackupAlarmWidget;
+				PRODUCT_NAME = "$(TARGET_NAME)";
+				SDKROOT = iphoneos;
+				SKIP_INSTALL = YES;
+				SUPPORTED_PLATFORMS = "iphoneos iphonesimulator";
+				SUPPORTS_MACCATALYST = NO;
+				SWIFT_APPROACHABLE_CONCURRENCY = YES;
+				SWIFT_EMIT_LOC_STRINGS = YES;
+				SWIFT_UPCOMING_FEATURE_MEMBER_IMPORT_VISIBILITY = YES;
+				SWIFT_VERSION = 5.0;
+				TARGETED_DEVICE_FAMILY = 1;
+			};
+			name = Release;
+		};
 /* End XCBuildConfiguration section */
 
 /* Begin XCConfigurationList section */
@@ -653,6 +820,15 @@
 			buildConfigurations = (
 				0A19538F2F103FA70019845C /* Debug */,
 				0A1953902F103FA70019845C /* Release */,
+			);
+			defaultConfigurationIsVisible = 0;
+			defaultConfigurationName = Release;
+		};
+		BACKUPW0014 /* Build configuration list for PBXNativeTarget "BackupAlarmWidget" */ = {
+			isa = XCConfigurationList;
+			buildConfigurations = (
+				BACKUPW0015 /* Debug */,
+				BACKUPW0016 /* Release */,
 			);
 			defaultConfigurationIsVisible = 0;
 			defaultConfigurationName = Release;

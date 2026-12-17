@@ -53,9 +53,11 @@ struct WatchSyncFooter: View {
 enum WatchAppName {
     /// Stock apps on the Hybrid HR (names from Gadgetbridge FossilHRWatchAdapter / the button picker).
     private static let known: [String: String] = [
-        "weatherApp": "Weather", "commuteApp": "Commute", "launcherApp": "App Menu", "musicApp": "Music",
+        "weatherApp": "Weather", "commuteApp": "Commute", "launcherApp": "Main Menu", "musicApp": "Music",
         "stopwatchApp": "Stopwatch", "timerApp": "Timer", "wellnessApp": "Wellness", "ringPhoneApp": "Find Phone",
         "workoutApp": "Workout", "notificationsPanelApp": "Notifications",
+        "worldclockApp": "World Clock", "AlexaApp": "Alexa", "navigationApp": "Navigation", "settingApp": "Settings",
+        "faceRefresh": "Refresh Face", "faceZone": "Second Time Zone on Hands", "faceMore": "More Info",
     ]
 
     static func display(_ name: String) -> String {

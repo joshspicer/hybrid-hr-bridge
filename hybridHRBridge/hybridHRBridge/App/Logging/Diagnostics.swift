@@ -35,7 +35,7 @@ enum DiagnosticsBundle {
     static func summary(model: AppModel) -> [String: Any] {
         var s = model.statusSummary
         let info = Bundle.main.infoDictionary ?? [:]
-        s["app"] = ["version": info["CFBundleShortVersionString"] ?? "?", "build": info["CFBundleVersion"] ?? "?"]
+        s["app"] = ["version": info["CFBundleShortVersionString"] ?? "?", "build": info["CFBundleVersion"] ?? "?", "commit": GitCommit.hash]
         s["phone"] = ["system": "\(UIDevice.current.systemName) \(UIDevice.current.systemVersion)", "model": machine()]
         s["generated"] = ISO8601Format.string(from: Date())
         s["link"] = model.linkSummary

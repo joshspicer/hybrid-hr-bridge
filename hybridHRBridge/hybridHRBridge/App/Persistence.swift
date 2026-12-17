@@ -15,9 +15,10 @@ struct KnownWatch: Codable, Equatable, Identifiable {
 struct AviationSettings: Codable, Equatable {
     var enabled = true
     var airport = "KPAE"
-    /// How often to fetch while the app is open. In the background iOS decides (BackgroundWork).
-    var refreshMinutes = 30
-    static let refreshChoices = [15, 30, 60, 120]
+    /// How often to check for a new report. At a Glance asks at this interval (its ask wakes the app in the
+    /// background); the polling loop also checks it while the app is open.
+    var refreshMinutes = 10
+    static let refreshChoices = [5, 10, 15, 30, 60, 120]
 }
 
 /// Phone-side preferences (watch-side ones live in `WatchPreferences`).
@@ -39,6 +40,9 @@ struct AppSettings: Codable, Equatable {
     var healthEnabled = false
     /// Alarms that also ring this iPhone via AlarmKit (iOS 26+), as a backup to the watch's vibration.
     var phoneBackupAlarms: Set<UUID> = []
+    /// Minutes the iPhone waits after the watch alarm before ringing, by alarm id (uuidString). Missing:
+    /// PhoneBackupAlarms.defaultDelay; 0 rings both at once.
+    var phoneBackupDelays: [String: Int] = [:]
     /// Installed apps as of the last connection, for Shortcuts pickers while disconnected.
     var knownApps: [String] = []
     var weatherEnabled = false
@@ -66,6 +70,10 @@ struct AppSettings: Codable, Equatable {
     var shortcutAppBuild = ""
     /// Build of each At a Glance design last installed by this app, by identifier (WatchFace.build(of:)).
     var faceBuilds: [String: String] = [:]
+    /// The At a Glance face's second time zone (a TimeZone identifier; "" = UTC) and an optional
+    /// three-letter label for it (SecondZone).
+    var secondZone = ""
+    var secondZoneLabel = ""
     /// The watchface this app last selected (the watch doesn't report it; changing it on the watch isn't seen).
     var selectedWatchface = ""
 

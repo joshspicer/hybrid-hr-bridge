@@ -39,6 +39,20 @@ final class EndToEndTests: XCTestCase {
         XCTAssertFalse(s.log.contains { $0.contains("rejected") }, s.log.joined(separator: "\n"))
     }
 
+    /// iPhone bundle IDs chosen in the app become filters after generic and call, keyed by CRC32.
+    func testNotificationAppsBecomeFilters() async throws {
+        var prefs = WatchPreferences()
+        prefs.notificationApps = ["com.apple.MobileSMS", "com.tinyspeck.chatlyio"]
+        let (_, sim) = try await connected(prefs: prefs)
+        let filters = try XCTUnwrap(sim.state.snapshot.notificationFilters)
+        let expected = NotificationFilter.encode([.generic, .call] + prefs.notificationApps.map {
+            NotificationFilter(packageName: $0, iconName: DefaultIcons.genericName)
+        })
+        XCTAssertTrue(filters.range(of: expected) != nil || filters == expected, "filters on the watch: \(filters.count) bytes")
+        var crc = NotificationPayload.packageCRC("com.apple.MobileSMS")
+        XCTAssertNotNil(filters.range(of: Data(bytes: &crc, count: 4)), "Messages' CRC should be on the watch")
+    }
+
     func testWrongKeyFallsBackToUnauthenticated() async throws {
         let (watch, sim) = try await connected(key: Data(repeating: 0x42, count: 16))
         let phase = await watch.phase

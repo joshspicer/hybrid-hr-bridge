@@ -11,6 +11,13 @@ struct ButtonSettings: View {
         // Middle-hold is configurable on firmware 3.0 and newer (overwriteButtons).
         let middleHold = !firmware.isKnown || firmware >= FirmwareVersion(major: 3, minor: 0)
         Form {
+            if lostBuiltInApps {
+                Section {
+                    Label("Your watch has none of its built-in apps (Main Menu, Notifications, Weather, Music…), so a button can only run a shortcut or a face action. A watch loses them when an app install is cut off by a dropped connection. Only the official Fossil or Skagen app can put them back.",
+                          systemImage: "exclamationmark.triangle.fill")
+                        .font(.footnote).foregroundStyle(.orange)
+                }
+            }
             button("Top", "arrow.up.circle", press: 1, hold: 2)
             button("Middle", "circle.circle", press: 3, hold: middleHold ? 4 : nil)
             Section {
@@ -19,10 +26,12 @@ struct ButtonSettings: View {
             } header: {
                 Label("Bottom", systemImage: "arrow.down.circle")
             } footer: {
-                WatchSyncFooter(note: "Apps that aren't installed on the watch are skipped.")
+                WatchSyncFooter(note: "A button only works with an app that's on your watch.")
             }
             Section {
                 Text("Choose **Run a Shortcut** for a button, then type the shortcut's name exactly as it appears in the Shortcuts app. With this app open, the shortcut runs right away. Otherwise your iPhone shows a notification: tap it to run the shortcut.")
+                    .font(.footnote).foregroundStyle(.secondary)
+                Text("**Refresh Face** and **Second Time Zone on Hands** work while the At a Glance face is showing: the first redraws it and fetches fresh data (like flicking your wrist), the second points the hands to the second time zone for 6 seconds.")
                     .font(.footnote).foregroundStyle(.secondary)
             } header: {
                 Text("Shortcuts")
@@ -48,22 +57,48 @@ struct ButtonSettings: View {
         picker(title, binding, slot: slot)
         if binding.wrappedValue == ShortcutButtons.appName(slot) {
             ShortcutNameField(slot: slot)
+        } else if isMissing(binding.wrappedValue) {
+            // The watch only accepts installed apps for a button (overwriteButtons), so this one does nothing.
+            Label("\(WatchAppName.display(binding.wrappedValue)) isn't on your watch, so this button does nothing. Pick another app or install it.",
+                  systemImage: "exclamationmark.triangle.fill")
+                .font(.footnote).foregroundStyle(.orange)
         }
     }
 
-    private var choices: [String] {
+    /// Seen on a real watch (2026-12-14): an APP_CODE upload cut off by a disconnect left only the apps we
+    /// install. Gadgetbridge's wiki: the stock apps install only through the official app, and can't be redistributed.
+    private var lostBuiltInApps: Bool {
+        !model.apps.isEmpty && !model.apps.contains { InstalledApp.knownStockVersions[$0.name] != nil }
+    }
+
+    /// Set to an app the watch doesn't have (shortcut copies and face actions are handled elsewhere).
+    private func isMissing(_ name: String) -> Bool {
+        guard !model.apps.isEmpty, ShortcutButtons.slot(of: name) == nil, !ButtonLayout.faceActions.contains(name),
+              name != "workoutApp" else { return false }
+        return !model.apps.contains { $0.name == name }
+    }
+
+    /// Installed apps, then the stock ones, then the button's current app, so the menu always shows what's set.
+    private func choices(current: String) -> [String] {
         var names = model.apps.filter { !$0.isWatchface && ShortcutButtons.slot(of: $0.name) == nil }.map(\.name)
-        for stock in ["weatherApp", "commuteApp", "launcherApp", "musicApp", "stopwatchApp", "timerApp", "wellnessApp", "ringPhoneApp"]
+        for stock in ["launcherApp", "notificationsPanelApp", "weatherApp", "commuteApp", "musicApp", "stopwatchApp", "timerApp", "wellnessApp", "ringPhoneApp"]
             where !names.contains(stock) { names.append(stock) }
+        if !names.contains(current), ShortcutButtons.slot(of: current) == nil, !ButtonLayout.faceActions.contains(current) {
+            names.append(current)
+        }
         return names
     }
 
     private func picker(_ title: String, _ value: Binding<String>, slot: Int) -> some View {
         Picker(title, selection: value) {
             Label("Run a Shortcut", systemImage: "square.2.layers.3d").tag(ShortcutButtons.appName(slot))
+            // Actions of the At a Glance face (FossilKit ButtonLayout.faceActions); other faces ignore them.
+            Label("Refresh Face", systemImage: "arrow.clockwise").tag("faceRefresh")
+            Label("Second Time Zone on Hands", systemImage: "globe").tag("faceZone")
+            Label("More Info", systemImage: "info.circle").tag("faceMore")
             Divider()
-            ForEach(choices, id: \.self) { name in
-                let missing = !model.apps.isEmpty && !model.apps.contains { $0.name == name }
+            ForEach(choices(current: value.wrappedValue), id: \.self) { name in
+                let missing = isMissing(name)
                 Text(WatchAppName.display(name) + (missing ? " (not installed)" : "")).tag(name)
             }
         }
@@ -116,10 +151,21 @@ struct NotificationSettings: View {
                 VStack(alignment: .leading, spacing: 10) {
                     Label("Get iPhone notifications on your watch", systemImage: "bell.and.waves.left.and.right.fill")
                         .font(.headline)
-                    Text("Open the iPhone **Settings** app ▸ **Bluetooth** ▸ ⓘ next to your watch, and turn on **Share System Notifications**. The watch then gets notifications straight from iOS, even when this app isn't open.")
+                    Text("1. Open the iPhone **Settings** app ▸ **Bluetooth** ▸ ⓘ next to your watch, and turn on **Share System Notifications**.\n2. Choose the apps below.\n3. In iPhone Settings ▸ Notifications, those apps need to show on the Lock Screen.\n\nThe watch then gets notifications straight from iOS, even when this app isn't open.")
                         .font(.callout).foregroundStyle(.secondary)
                 }
                 .padding(.vertical, 4)
+                // CBPeripheral.ancsAuthorized is unreliable: reported stuck at true or at false either way, and
+                // on hardware it read false with the toggle on (2026-12-16). So it's shown as a hint, not a verdict.
+                if let shared = model.notificationsShared {
+                    Label(shared ? "iOS reports it's sharing notifications with the watch."
+                                 : "iOS reports it isn't sharing notifications. This reading is often wrong: if Share System Notifications is on (step 1), that's what counts.",
+                          systemImage: "info.circle")
+                        .font(.footnote).foregroundStyle(.secondary)
+                }
+                NavigationLink { NotificationAppsView() } label: {
+                    SettingLabel("Apps", icon: "app.badge.fill", color: .red, value: "\(model.settings.watch.notificationApps.count)")
+                }
             }
             Section {
                 NavigationLink { QuickReplySettings() } label: {
@@ -129,9 +175,14 @@ struct NotificationSettings: View {
             Section {
                 Button("Send a Test Notification") { Task { await model.sendTestNotification() } }
                     .disabled(!model.isConnected)
+                Button("Clear Test Notifications from Watch") { Task { await model.clearSentNotifications() } }
+                    .disabled(!model.isConnected || model.sentNotificationIDs.isEmpty)
+            } footer: {
+                Text("To read and clear notifications on the watch itself, set a button to **Notifications** in Watch ▸ Buttons.")
             }
         }
         .navigationTitle("Notifications")
+        .onAppear { model.refreshNotificationsShared() }
     }
 }
 

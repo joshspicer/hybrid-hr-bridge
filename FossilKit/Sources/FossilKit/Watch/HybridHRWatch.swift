@@ -49,6 +49,30 @@ public struct ButtonLayout: Codable, Sendable, Equatable {
     public var bottomLong = "musicApp"
     public init() {}
 
+    /// Button choices that are actions of the At a Glance face, not watch apps (apps/ataglance/app.js
+    /// open_assigned). Only a custom face gets them; the watch's own button setup skips them.
+    public static let faceActions: Set<String> = ["faceRefresh", "faceZone", "faceMore"]
+
+    /// The watch only accepts installed apps for a button (overwriteButtons), so a factory default the
+    /// watch doesn't have leaves that button dead. Seen on hardware (fw VA0.0.3.0r.v21): no weatherApp or
+    /// commuteApp, so top and middle did nothing, while launcherApp (the main menu) and
+    /// notificationsPanelApp were installed. This swaps such defaults for those two; anything the user
+    /// chose is kept.
+    public func fillingDeadDefaults(installed: Set<String>) -> ButtonLayout {
+        guard !installed.isEmpty else { return self }
+        let defaults = ButtonLayout()
+        let slots: [(WritableKeyPath<ButtonLayout, String>, [String])] = [
+            (\.topShort, ["notificationsPanelApp"]), (\.topLong, ["notificationsPanelApp"]),
+            (\.middleShort, ["launcherApp", "notificationsPanelApp"]), (\.middleLong, ["launcherApp", "notificationsPanelApp"]),
+            (\.bottomShort, ["notificationsPanelApp"]), (\.bottomLong, ["notificationsPanelApp"]),
+        ]
+        var out = self
+        for (slot, replacements) in slots where self[keyPath: slot] == defaults[keyPath: slot] && !installed.contains(self[keyPath: slot]) {
+            if let r = replacements.first(where: installed.contains) { out[keyPath: slot] = r }
+        }
+        return out
+    }
+
     public func assignments(firmware: FirmwareVersion) -> [ButtonAssignment] {
         let single = firmware.isKnown && firmware < FirmwareVersion(major: 2, minor: 19) ? "single_click" : "short_press_release"
         var list = [

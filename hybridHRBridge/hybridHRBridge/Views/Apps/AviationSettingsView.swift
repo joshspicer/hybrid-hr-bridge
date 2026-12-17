@@ -43,7 +43,7 @@ struct AviationSettingsView: View {
                     .disabled(refreshing)
                 }
             } footer: {
-                Text("While this app is open it checks at this interval. In the background iOS decides when the app may run, usually every 30 minutes to a few hours. The watch marks a report older than 2 hours as OLD.")
+                Text("The At a Glance face asks this app for a new report at this interval, even while the app is in the background, and the watch updates only when the report changes. Once a report is more than 55 minutes old (reports come hourly), the face shows the airport and \"-\" and asks every few minutes until a new one arrives.")
             }
 
             if model.settings.aviation.enabled { report }
@@ -66,6 +66,7 @@ struct AviationSettingsView: View {
                     Text(r.observed, format: .relative(presentation: .named))
                 }
                 if let c = r.ceiling { LabeledContent("Ceiling", value: "\(c.formatted()) ft") }
+                LabeledContent("Forecast", value: r.trend.map { "\($0.category) from \($0.text.split(separator: " ").last ?? "")" } ?? "No change in 6 hours")
                 if let s = r.windSpeed {
                     LabeledContent("Wind", value: (r.windDirection.map { String(format: "%03d°", $0) } ?? "Variable")
                                    + " at \(s) kt" + (r.windGust.map { ", gusting \($0)" } ?? ""))

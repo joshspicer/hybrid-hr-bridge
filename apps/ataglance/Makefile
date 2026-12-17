@@ -25,5 +25,8 @@ clean:
 art:
 	HRTOOL=$(HRTOOL) sh art/build.sh
 bundle: art
-	cp build/ataGlance*.wapp ../../hybridHRBridge/hybridHRBridge/WatchApps/
-.PHONY: bundle art
+	cp build/ataGlance.wapp ../../hybridHRBridge/hybridHRBridge/WatchApps/
+# A face for measuring where text sits in a pill on the real watch (art/layouts.py TEXT_DY).
+calibrate:
+	HRTOOL=$(HRTOOL) sh art/calibrate.sh
+.PHONY: bundle art calibrate

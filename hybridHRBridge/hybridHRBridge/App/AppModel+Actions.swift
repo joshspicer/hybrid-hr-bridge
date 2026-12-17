@@ -157,15 +157,29 @@ extension AppModel {
 
     func sendTestNotification() async {
         let id = UInt32.random(in: 1...UInt32.max)
-        await perform("Test notification") {
+        if await perform("Test notification", {
             try await $0.showNotification(appIdentifier: "generic", sender: "Hybrid HR Bridge",
                                           message: "Notifications are working 🎉", id: id)
-        }
+        }) != nil { sentNotificationIDs.append(id) }
     }
 
     func sendNotification(app: String, sender: String, message: String) async throws {
         guard let w = watch, isConnected else { throw FossilError.notConnected }
-        try await w.showNotification(appIdentifier: app, sender: sender, message: message, id: UInt32.random(in: 1...UInt32.max))
+        let id = UInt32.random(in: 1...UInt32.max)
+        try await w.showNotification(appIdentifier: app, sender: sender, message: message, id: id)
+        sentNotificationIDs.append(id)
+    }
+
+    /// Removes the notifications this app sent (DismissTextNotificationRequest, one per id).
+    func clearSentNotifications() async {
+        let ids = sentNotificationIDs
+        if await perform("Clear notifications", { w -> Bool in
+            for id in ids { try await w.dismissNotification(id: id) }
+            return true
+        }) != nil {
+            sentNotificationIDs.removeAll { ids.contains($0) }
+            show("Cleared \(ids.count) notification\(ids.count == 1 ? "" : "s")")
+        }
     }
 
     func sendWeather(quiet: Bool = false) async {

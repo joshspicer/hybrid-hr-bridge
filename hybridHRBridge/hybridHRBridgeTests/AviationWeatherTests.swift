@@ -19,7 +19,23 @@ struct AviationWeatherTests {
         #expect(r.visibility == 10)
         #expect(r.windDirection == 160 && r.windSpeed == 14 && r.windGust == 21)
         #expect(r.observed == Date(timeIntervalSince1970: 1_797_295_980))
-        #expect(r.watchJSON(runways: [])["cat"] as? String == "IFR")
+        #expect(r.watchJSON["obs"] as? Int == 1_797_295_980)
+        #expect(r.ceilingText == "BKN007")
+    }
+
+    /// The face's ceiling slot: the METAR layer, or the visibility when that alone keeps it below VFR.
+    @Test func ceilingText() {
+        func report(_ cat: String, _ clouds: [[String: Any]], visib: Any = "10+") -> AviationReport {
+            AviationWeather.parse(["icaoId": "KPAE", "obsTime": 1, "fltCat": cat, "visib": visib, "clouds": clouds], fetched: Date())
+        }
+        #expect(report("MVFR", [["cover": "FEW", "base": 800], ["cover": "OVC", "base": 1500]]).ceilingText == "OVC015")
+        #expect(report("LIFR", [["cover": "OVX", "base": 200]], visib: 0.25).ceilingText == "VV002")
+        #expect(report("VFR", [["cover": "SCT", "base": 4000]]).ceilingText == "")
+        #expect(report("IFR", [], visib: 2).ceilingText == "2SM")
+        #expect(report("LIFR", [], visib: 0.5).ceilingText == "1/2SM")
+        #expect(AviationReport.visibilityText(1.5) == "1 1/2")
+        #expect(AviationReport.visibilityText(0.1) == "M1/4")
+        #expect(AviationReport.visibilityText(4) == "4")
     }
 
     @Test func variableWindAndNoCategory() throws {
@@ -56,7 +72,6 @@ struct AviationWeatherTests {
         #expect(w.gustCrosswind == 7)      // 21 sin 19°
         #expect(w.watchText == "16R X5G7")
         #expect(Runways.windText(report) == "16014G21")
-        #expect(report.watchJSON(runways: ends)["xw"] as? String == "16R X5G7")
     }
 
     @Test func windFromTheNorthPicks34() throws {

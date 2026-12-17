@@ -14,15 +14,8 @@
   "blank": true
  },
  {
-  "name": "blank56x24",
-  "w": 56,
-  "h": 24,
-  "r": 0,
-  "blank": true
- },
- {
-  "name": "blank88x24",
-  "w": 88,
+  "name": "blank84x24",
+  "w": 84,
   "h": 24,
   "r": 0,
   "blank": true
@@ -42,13 +35,6 @@
   "blank": false
  },
  {
-  "name": "pill56x24",
-  "w": 56,
-  "h": 24,
-  "r": 12,
-  "blank": false
- },
- {
   "name": "pill72x24",
   "w": 72,
   "h": 24,
@@ -56,8 +42,8 @@
   "blank": false
  },
  {
-  "name": "pill88x24",
-  "w": 88,
+  "name": "pill84x24",
+  "w": 84,
   "h": 24,
   "r": 12,
   "blank": false

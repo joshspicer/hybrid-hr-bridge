@@ -35,20 +35,18 @@ icon("icFocus") { c in
     c.setBlendMode(.clear)
     c.addEllipse(in: CGRect(x: 26, y: 0, width: 56, height: 56)); c.fillPath()
 }
-// Umbrella (rain likely today).
-icon("icRain") { c in
-    c.move(to: CGPoint(x: 4, y: 40))
-    c.addArc(center: CGPoint(x: 40, y: 40), radius: 36, startAngle: .pi, endAngle: 0, clockwise: false)
-    c.closePath(); c.fillPath()
-    c.setLineWidth(8)
-    c.move(to: CGPoint(x: 40, y: 40)); c.addLine(to: CGPoint(x: 40, y: 66))
-    c.addArc(center: CGPoint(x: 31, y: 66), radius: 9, startAngle: 0, endAngle: .pi, clockwise: false); c.strokePath()
-}
 // Phone with a low battery bar.
 icon("icPhoneLow") { c in
     c.setLineWidth(7)
     c.addPath(CGPath(roundedRect: CGRect(x: 20, y: 6, width: 40, height: 68), cornerWidth: 8, cornerHeight: 8, transform: nil)); c.strokePath()
     c.fill(CGRect(x: 30, y: 56, width: 20, height: 9))
+}
+// Watch with a low battery bar: a round case with strap stubs, like the phone icon's bar.
+icon("icWatchLow") { c in
+    c.fill(CGRect(x: 29, y: 2, width: 22, height: 14)); c.fill(CGRect(x: 29, y: 64, width: 22, height: 14))
+    c.setLineWidth(7)
+    c.strokeEllipse(in: CGRect(x: 13, y: 13, width: 54, height: 54))
+    c.fill(CGRect(x: 30, y: 46, width: 20, height: 9))
 }
 // Phone not connected: a phone with a slash.
 icon("icNoPhone") { c in
