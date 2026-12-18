@@ -174,6 +174,34 @@ Each round put a filter, then a real iMessage was sent to the locked phone (trac
   ones above); item 0x0A gives file-format versions, notification filter **2.0**, which matches the
   header we write. Nothing in it names ANCS or a phone platform.
 
+## 8. Fossil's own filter format (decompiled Skagen Smartwatches 5.1.20)
+
+Source: the official Android app `com.skagen.connected` 5.1.20 (25771), bundle from APKMirror, 123,222,053
+bytes, SHA-256 `ea74f2be…6eac`; every APK in it is signed by the same certificate
+(O=Skagen, CN=Fossil, 2016, SHA-256 `C5:22:F2:94…:9B:D7`). Decompiled with jadx 1.5.7; never installed or
+run. The watch protocol lives in Fossil's Java SDK `com.fossil.blesdk`; the UI is Flutter.
+
+`NotificationFilterFileFormat` writes each 0x0C00 entry as `u16 length` then fields in this order:
+
+| ID | Field | Value |
+|---|---|---|
+| `04` | app bundle CRC | CRC32 of the package name **plus a trailing NUL** (`NotificationFilter(String)`) |
+| `80` | group id | 1 byte |
+| `02` | sender | text, only if set (a per-contact filter) |
+| `C1` | priority | 1 byte, default 255 |
+| `C2` | hand movement | 10 bytes: hour, minute, sub-eye degrees, duration, ? |
+| `C4` | **display config** | `DisplayConfigType`: 0 NO_DISPLAYED, 1 DISPLAYED |
+| `C3` | **vibration pattern** | `NotificationVibePattern`: 0 auto, 1 call, 2 text, 3 email, 4 other apps, 5/6/7 one/two/three short, 8 one long, 9 none |
+| `82` | icon config | per-type icon mask + names, as Gadgetbridge |
+
+- "All notifications" is `AllNotificationFilter`: bundle `bundleId.all`, **no CRC field**, priority 255.
+- The app's `setNotificationFiltering` (Flutter bridge) always sets display config and a vibration
+  pattern on every app entry. Gadgetbridge sends neither, and neither did we.
+- Fields `01` and `81` (round M2) do not appear in Fossil's format.
+- Working hypothesis: the ANCS path consults the matched entry's display config (and vibration), and
+  an entry without `C4` is not displayed. Test A used the proprietary play-notification command, which
+  does not. Next test: entries with CRC32+NUL, `C4 01`, `C3 02` for Messages.
+
 ## Other observations
 
 - Watch connection parameters: asks for 70–100 ms interval, latency 0, timeout 6 s while active

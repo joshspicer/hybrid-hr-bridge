@@ -11,12 +11,10 @@ final class NotificationFilterTests: XCTestCase {
         XCTAssertEqual(NotificationFilter.encode(filters).map { String(format: "%02x", $0) }.joined(), captured)
     }
 
-    /// PACKAGE_NAME (0x01) before the CRC, APP_DISPLAY_NAME (0x81) after GROUP_ID; length covers them.
-    func testNameFields() {
-        let f = NotificationFilter(packageName: "x", iconName: "", packageCRC: 0x11223344, nameField: "ab", displayNameField: "C")
-        let expected: String = ["1500", "0103616200", "040444332211", "800100", "81024300", "c101ff"].joined()
+    /// Fossil's field order: C4 display config and C3 vibration pattern after PRIORITY, before the icon.
+    func testDisplayAndVibeFields() {
+        let f = NotificationFilter(packageName: "x", iconName: "a", packageCRC: 0x11223344, displayed: true, vibePattern: 2)
+        let expected: String = ["1900", "040444332211", "800100", "c101ff", "c40101", "c30102", "8205ff00026100"].joined()
         XCTAssertEqual(NotificationFilter.encode([f]).map { String(format: "%02x", $0) }.joined(), expected)
-        let bare = NotificationFilter(packageName: "x", iconName: "", packageCRC: 1, nameField: "ab", nulTerminated: false)
-        XCTAssertEqual(Array(NotificationFilter.encode([bare]).prefix(6)), [0x10, 0x00, 0x01, 0x02, 0x61, 0x62])
     }
 }

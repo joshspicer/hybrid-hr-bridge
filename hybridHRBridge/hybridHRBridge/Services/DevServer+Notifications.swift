@@ -18,11 +18,10 @@ extension DevServer {
                 let crc: UInt32? = (e["crc"] as? NSNumber).map { $0.uint32Value }
                     ?? (e["crc"] as? String).flatMap { UInt32($0.replacingOccurrences(of: "0x", with: ""), radix: 16) }
                 guard let crc else { return .text(400, "each entry needs a crc (number or hex string)\n") }
-                // Optional "name" (PACKAGE_NAME 0x01), "display" (APP_DISPLAY_NAME 0x81), "nul": false.
+                // Optional "displayed": bool (0xC4 display config), "vibe": n (0xC3 vibration pattern).
                 filters.append(NotificationFilter(packageName: e["label"] as? String ?? String(format: "%08X", crc),
                                                   iconName: e["icon"] as? String ?? DefaultIcons.genericName, packageCRC: crc,
-                                                  nameField: e["name"] as? String, displayNameField: e["display"] as? String,
-                                                  nulTerminated: e["nul"] as? Bool ?? true))
+                                                  displayed: e["displayed"] as? Bool, vibePattern: (e["vibe"] as? Int).map(UInt8.init)))
             }
             if req.query["keep"] == "1" {
                 filters += model.settings.watch.notificationApps.map {

@@ -87,22 +87,20 @@ public struct NotificationFilter: Equatable, Sendable {
     public var packageName: String
     public var iconName: String
     public var packageCRC: UInt32
-    /// Optional text fields the format defines but Gadgetbridge (Android) never sends: PACKAGE_NAME (0x01)
-    /// and APP_DISPLAY_NAME (0x81), from NotificationFilterPutRequest.PacketID. Under test as what the
-    /// watch matches iOS (ANCS) notifications against: their AppIdentifier and app DisplayName.
-    public var nameField: String?
-    public var displayNameField: String?
-    /// Whether those text fields end in a NUL byte (as icon names do).
-    public var nulTerminated: Bool
+    /// Fields Fossil's own app always sets and Gadgetbridge never sends (Fossil BLE SDK
+    /// `NotificationFilterFileFormat`, Skagen Smartwatches 5.1.20): 0xC4 display config
+    /// (`DisplayConfigType`: 0 NO_DISPLAYED, 1 DISPLAYED) and 0xC3 vibration pattern
+    /// (`NotificationVibePattern`: 0 auto, 1 call, 2 text, 3 email, 4 other apps, 5–8 short/long, 9 none).
+    public var displayed: Bool?
+    public var vibePattern: UInt8?
 
     public init(packageName: String, iconName: String, packageCRC: UInt32? = nil,
-                nameField: String? = nil, displayNameField: String? = nil, nulTerminated: Bool = true) {
+                displayed: Bool? = nil, vibePattern: UInt8? = nil) {
         self.packageName = packageName
         self.iconName = iconName
         self.packageCRC = packageCRC ?? NotificationPayload.packageCRC(packageName)
-        self.nameField = nameField
-        self.displayNameField = displayNameField
-        self.nulTerminated = nulTerminated
+        self.displayed = displayed
+        self.vibePattern = vibePattern
     }
 
     public static let generic = NotificationFilter(packageName: "generic", iconName: "general_white.bin")
@@ -114,15 +112,12 @@ public struct NotificationFilter: Equatable, Sendable {
         for f in filters {
             let isCall = f.packageName == "call"
             var w = ByteWriter()
-            func text(_ id: UInt8, _ s: String) {
-                let bytes = Array(s.utf8) + (f.nulTerminated ? [0] : [])
-                w.u8(id); w.u8(UInt8(bytes.count)); bytes.forEach { w.u8($0) }
-            }
-            if let name = f.nameField { text(0x01, name) }   // PACKAGE_NAME
+            // Field order as Fossil writes it: 04, 80, (02), C1, (C2), C4, C3, 82.
             w.u8(0x04); w.u8(4); w.u32(f.packageCRC)          // PACKAGE_NAME_CRC
             w.u8(0x80); w.u8(1); w.u8(0)                     // GROUP_ID
-            if let display = f.displayNameField { text(0x81, display) } // APP_DISPLAY_NAME
             w.u8(0xC1); w.u8(1); w.u8(0xFF)                  // PRIORITY
+            if let d = f.displayed { w.u8(0xC4); w.u8(1); w.u8(d ? 1 : 0) } // DISPLAY_CONFIG
+            if let v = f.vibePattern { w.u8(0xC3); w.u8(1); w.u8(v) }      // VIBE_PATTERN
             if isCall {
                 let incoming = "icIncomingCall.icon", missed = "icMissedCall.icon"
                 w.u8(0x82); w.u8(UInt8(incoming.utf8.count + 4))
