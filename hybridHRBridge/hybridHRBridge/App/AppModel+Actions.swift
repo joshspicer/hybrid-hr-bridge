@@ -19,7 +19,6 @@ extension AppModel {
     func fetchActivity(quiet: Bool = false) async {
         let result = await perform("Sync activity", quiet: quiet) { try await $0.fetchActivity() }
         guard let outcome = result else { return }
-        lastActivitySync = Date()
         if let synced = outcome {
             let file = synced.file
             saveRawActivity(synced.raw)
@@ -127,13 +126,13 @@ extension AppModel {
 
     func pushWatchPreferences() async {
         let prefs = settings.watch
-        await perform("Update watch") { w in
+        let ok: Void? = await perform("Update watch") { w in
             await w.setPreferences(prefs)
             try await w.pushNotificationConfiguration()
             try await w.pushQuickReplies()
             try await w.pushButtons()
         }
-        show("Watch updated")
+        if ok != nil { show("Watch updated") }
     }
 
     func applyFitnessSettings() async {

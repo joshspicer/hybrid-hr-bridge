@@ -20,21 +20,11 @@ final class NewScreensUITests: XCTestCase {
         try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
     }
 
-    /// Taps the first list row whose label starts with one of `labels` (not the tab bar's buttons).
-    private func open(_ labels: String...) {
-        let label = labels.joined(separator: " or ")
-        let link = app.collectionViews.buttons.matching(NSCompoundPredicate(orPredicateWithSubpredicates:
-            labels.map { NSPredicate(format: "label BEGINSWITH %@", $0) })).firstMatch
-        for _ in 0..<6 where !link.isHittable { app.swipeUp() }
-        XCTAssertTrue(link.waitForExistence(timeout: 5), "no \(label)")
-        link.tap()
-    }
-
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
     @MainActor
     func testButtonsOfferMainMenuAndNotifications() {
-        open("Buttons")
+        app.openRow("Buttons")
         snap("buttons")
         app.swipeUp()
         snap("buttons-2")
@@ -43,7 +33,7 @@ final class NewScreensUITests: XCTestCase {
 
     @MainActor
     func testNotificationAppsAndClear() {
-        open("Notifications")
+        app.openRow("Notifications")
         snap("notifications")
         XCTAssertFalse(app.buttons["Clear Test Notifications from Watch"].isEnabled)
         app.buttons["Send a Test Notification"].tap()
@@ -56,7 +46,7 @@ final class NewScreensUITests: XCTestCase {
         waitForExpectations(timeout: 10)
 
         app.swipeDown()
-        open("Apps")
+        app.openRow("Apps")
         let messages = app.switches.matching(NSPredicate(format: "label CONTAINS 'Messages'")).firstMatch
         XCTAssertTrue(messages.waitForExistence(timeout: 5))
         if (messages.value as? String) != "1" { messages.switches.firstMatch.tap() }
@@ -72,7 +62,7 @@ final class NewScreensUITests: XCTestCase {
     @MainActor
     func testSecondZone() {
         app.tabBars.buttons["Apps"].tap()
-        open("Second Time Zone")
+        app.openRow("Second Time Zone")
         snap("second-zone")
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 3), "search should show without scrolling")
@@ -87,7 +77,7 @@ final class NewScreensUITests: XCTestCase {
 
     @MainActor
     func testAlarmEditorBackup() {
-        open("Add an Alarm", "Edit Alarms", "All ")
+        app.openRow("Add an Alarm", "Edit Alarms", "All ")
         XCTAssertTrue(app.buttons["Add Alarm"].waitForExistence(timeout: 5))
         snap("alarms")
         app.collectionViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Work'")).firstMatch.tap() // demo alarm

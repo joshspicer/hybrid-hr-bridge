@@ -234,11 +234,6 @@ struct TodayCard: View {
         }
         return "Tap for live"
     }
-
-    private var lastSync: String {
-        guard let d = model.lastActivitySync else { return "Not synced yet" }
-        return Date().timeIntervalSince(d) < 60 ? "Synced just now" : "Synced \(d.formatted(.relative(presentation: .named)))"
-    }
 }
 
 /// Toolbar menu: connect/disconnect and less frequent actions.

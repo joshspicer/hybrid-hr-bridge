@@ -58,9 +58,6 @@ final class AppModel {
     var aviationError: String?
     @ObservationIgnored var aviationPolling: Task<Void, Never>?
     var appActive = false
-    var lastActivitySync: Date? = UserDefaults.standard.object(forKey: "lastActivitySync") as? Date {
-        didSet { UserDefaults.standard.set(lastActivitySync, forKey: "lastActivitySync") }
-    }
     /// Label of the operation in progress (shown as a progress banner).
     var busy: String?
     var uploadProgress: Double?

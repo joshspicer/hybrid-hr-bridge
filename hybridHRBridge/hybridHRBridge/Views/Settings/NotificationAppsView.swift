@@ -35,7 +35,7 @@ struct NotificationAppsView: View {
             } header: {
                 Text("Other Apps")
             } footer: {
-                Text("An app's bundle ID is in its App Store link tools or on sites like bundleids.com.")
+                Text("iOS doesn't let this app list your other apps. To add one that isn't above, look up its bundle ID online.")
             }
         }
         .navigationTitle("Apps")

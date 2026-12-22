@@ -31,10 +31,10 @@ struct ButtonSettings: View {
             Section {
                 Text("Choose **Run a Shortcut** for a button, then type the shortcut's name exactly as it appears in the Shortcuts app. With this app open, the shortcut runs right away. Otherwise your iPhone shows a notification: tap it to run the shortcut.")
                     .font(.footnote).foregroundStyle(.secondary)
-                Text("**Refresh Face** and **Second Time Zone on Hands** work while the At a Glance face is showing: the first redraws it and fetches fresh data (like flicking your wrist), the second points the hands to the second time zone for 6 seconds.")
+                Text("With the At a Glance face showing, **Refresh Face** fetches fresh data (like flicking your wrist), **Second Time Zone on Hands** points the hands to it for 6 seconds, and **More Info** switches the pills to a second line for a minute.")
                     .font(.footnote).foregroundStyle(.secondary)
             } header: {
-                Text("Shortcuts")
+                Text("Shortcuts & Face Actions")
             }
         }
         .navigationTitle("Buttons")
