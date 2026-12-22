@@ -30,10 +30,10 @@ nonisolated enum WatchFace { // constant data and bundle lookups, used from noni
     /// The status icons the face can show, with the rule for each (for the settings screen).
     static let iconRules: [(name: String, title: String, symbol: String)] = [
         ("alarm", "An alarm is set on the watch", "alarm"),
-        ("focus", "A Focus is on (set up in Settings ▸ Focus)", "moon.fill"),
+        ("focus", "A Focus is on", "moon.fill"),
         ("phone_low", "iPhone battery is below 20%", "iphone.gen3"),
         ("watch_low", "Watch battery is below 20%", "applewatch"),
-        ("no_phone", "The watch can't reach this app (shown by the watch itself)", "iphone.slash"),
+        ("no_phone", "The watch can't reach this app", "iphone.slash"),
     ]
 }
 

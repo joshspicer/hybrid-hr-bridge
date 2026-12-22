@@ -38,7 +38,7 @@ struct NotificationAppsView: View {
                 Text("iOS doesn't let this app list your other apps. To add one that isn't above, look up its bundle ID online.")
             }
         }
-        .navigationTitle("Apps")
+        .navigationTitle("Notification Apps")
     }
 
     private func binding(_ id: String) -> Binding<Bool> {

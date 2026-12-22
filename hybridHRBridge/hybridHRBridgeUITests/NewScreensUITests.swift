@@ -4,7 +4,6 @@ import XCTest
 /// Demo Mode. With TOUR_DIR set (TEST_RUNNER_TOUR_DIR=<dir> on xcodebuild) it saves a screenshot of each.
 final class NewScreensUITests: XCTestCase {
     private var app: XCUIApplication!
-    private let tourDir = ProcessInfo.processInfo.environment["TOUR_DIR"]
 
     override func setUpWithError() throws {
         continueAfterFailure = false
@@ -14,27 +13,21 @@ final class NewScreensUITests: XCTestCase {
         XCTAssertTrue(app.staticTexts["Connected"].waitForExistence(timeout: 20))
     }
 
-    private func snap(_ name: String) {
-        guard let dir = tourDir else { return }
-        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
-        try? app.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
-    }
-
     private func back() { app.navigationBars.buttons.element(boundBy: 0).tap() }
 
     @MainActor
     func testButtonsOfferMainMenuAndNotifications() {
         app.openRow("Buttons")
-        snap("buttons")
+        app.snap("buttons")
         app.swipeUp()
-        snap("buttons-2")
+        app.snap("buttons-2")
         back()
     }
 
     @MainActor
     func testNotificationAppsAndClear() {
         app.openRow("Notifications")
-        snap("notifications")
+        app.snap("notifications")
         XCTAssertFalse(app.buttons["Clear Test Notifications from Watch"].isEnabled)
         app.buttons["Send a Test Notification"].tap()
         let clear = app.buttons["Clear Test Notifications from Watch"]
@@ -50,45 +43,45 @@ final class NewScreensUITests: XCTestCase {
         let messages = app.switches.matching(NSPredicate(format: "label CONTAINS 'Messages'")).firstMatch
         XCTAssertTrue(messages.waitForExistence(timeout: 5))
         if (messages.value as? String) != "1" { messages.switches.firstMatch.tap() }
-        snap("notification-apps")
+        app.snap("notification-apps")
         app.swipeUp(); app.swipeUp()
         let field = app.textFields.firstMatch
         field.tap()
         field.typeText("com.example.chat\n")
         XCTAssertTrue(app.switches.matching(NSPredicate(format: "label CONTAINS 'com.example.chat'")).firstMatch.waitForExistence(timeout: 5))
-        snap("notification-apps-custom")
+        app.snap("notification-apps-custom")
     }
 
     @MainActor
     func testSecondZone() {
         app.tabBars.buttons["Apps"].tap()
         app.openRow("Second Time Zone")
-        snap("second-zone")
+        app.snap("second-zone")
         let search = app.searchFields.firstMatch
         XCTAssertTrue(search.waitForExistence(timeout: 3), "search should show without scrolling")
         search.tap(); search.typeText("Lond")
         let london = app.collectionViews.buttons.matching(NSPredicate(format: "label BEGINSWITH 'London'")).firstMatch
         XCTAssertTrue(london.waitForExistence(timeout: 5))
         london.tap()
-        snap("second-zone-search")
+        app.snap("second-zone-search")
         XCTAssertTrue(app.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Shown as LON'")).firstMatch.waitForExistence(timeout: 5))
-        snap("second-zone-picked")
+        app.snap("second-zone-picked")
     }
 
     @MainActor
     func testAlarmEditorBackup() {
         app.openRow("Add an Alarm", "Edit Alarms", "All ")
         XCTAssertTrue(app.buttons["Add Alarm"].waitForExistence(timeout: 5))
-        snap("alarms")
+        app.snap("alarms")
         app.collectionViews.staticTexts.matching(NSPredicate(format: "label BEGINSWITH 'Work'")).firstMatch.tap() // demo alarm
         XCTAssertTrue(app.datePickers.firstMatch.waitForExistence(timeout: 5))
         app.swipeUp()
         let toggle = app.switches["Also ring iPhone"]
-        guard toggle.waitForExistence(timeout: 5) else { snap("alarm-editor"); return }
+        guard toggle.waitForExistence(timeout: 5) else { app.snap("alarm-editor"); return }
         toggle.switches.firstMatch.tap()
         let allow = XCUIApplication(bundleIdentifier: "com.apple.springboard").buttons["Allow"]
         if allow.waitForExistence(timeout: 5) { allow.tap() }
         _ = app.buttons["iPhone Rings"].waitForExistence(timeout: 5)
-        snap("alarm-editor")
+        app.snap("alarm-editor")
     }
 }

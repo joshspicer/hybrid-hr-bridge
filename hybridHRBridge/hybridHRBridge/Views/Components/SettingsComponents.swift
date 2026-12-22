@@ -86,6 +86,10 @@ enum WatchAppName {
         case "ringPhoneApp": "iphone.radiowaves.left.and.right"
         case "workoutApp": "figure.run"
         case "notificationsPanelApp": "bell.fill"
+        case "settingApp": "gearshape.fill"
+        case "worldclockApp": "globe"
+        case "navigationApp": "location.fill"
+        case "AlexaApp": "mic.fill"
         default: "app.fill"
         }
     }

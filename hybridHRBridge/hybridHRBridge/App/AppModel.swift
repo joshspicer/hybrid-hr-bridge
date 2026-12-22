@@ -43,6 +43,7 @@ final class AppModel {
     var phase: WatchPhase = .disconnected
     var identity: WatchIdentity?
     var authenticated = false
+    var bluetoothProblem: String? // why Bluetooth can't be used, while it can't: reconnecting would hide it otherwise
     var apps: [InstalledApp] = []
     var config: WatchConfiguration?
     var battery: Int?
@@ -191,6 +192,7 @@ final class AppModel {
         } catch {
             log.error("App", String(format: "connection attempt failed after %.1fs: %@", Date().timeIntervalSince(started), error.localizedDescription))
             await teardown()
+            if case BLEError.bluetoothUnavailable = error { bluetoothProblem = error.localizedDescription }
             // Don't leave a half-initialised BLE link up (the watch only talks to one phone).
             if !known.isDemo { central?.disconnect(known.id) }
             link = .failed(error.localizedDescription)
@@ -370,7 +372,7 @@ final class AppModel {
         toast = Toast(message: message, isError: error)
         let id = toast?.id
         Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(for: .seconds(error ? 8 : 4)) // errors take longer to read; a tap dismisses either
             if self?.toast?.id == id { self?.toast = nil }
         }
     }

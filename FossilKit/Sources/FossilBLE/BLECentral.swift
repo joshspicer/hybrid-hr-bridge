@@ -23,7 +23,9 @@ public enum BLEError: LocalizedError {
 
     public var errorDescription: String? {
         switch self {
-        case .bluetoothUnavailable(let s): return "Bluetooth is unavailable (state \(s.rawValue)). Check Settings › Bluetooth and the app's permission."
+        case .bluetoothUnavailable(.poweredOff): return "Bluetooth is off. Turn it on in Control Center or iPhone Settings."
+        case .bluetoothUnavailable(.unauthorized): return "This app isn't allowed to use Bluetooth. Allow it in iPhone Settings."
+        case .bluetoothUnavailable: return "Bluetooth isn't available right now."
         case .peripheralNotFound: return "Watch not found. Keep it close and awake."
         case .connectionFailed(let s): return "Connection failed: \(s)"
         case .missingCharacteristics(let c): return "The watch is missing expected characteristics: \(c.joined(separator: ", "))"

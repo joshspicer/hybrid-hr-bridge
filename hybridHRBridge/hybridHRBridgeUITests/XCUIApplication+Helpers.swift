@@ -14,8 +14,15 @@ extension XCUIApplication {
         row.tap()
     }
 
+    /// Saves a screenshot to TOUR_DIR (TEST_RUNNER_TOUR_DIR=<dir> on xcodebuild), if set.
+    func snap(_ name: String) {
+        guard let dir = ProcessInfo.processInfo.environment["TOUR_DIR"] else { return }
+        try? FileManager.default.createDirectory(atPath: dir, withIntermediateDirectories: true)
+        try? screenshot().pngRepresentation.write(to: URL(fileURLWithPath: dir).appendingPathComponent("\(name).png"))
+    }
+
     /// A short drag that stops where it is let go; `swipeUp` coasts and can carry the list past a row.
-    private func scrollDown() {
+    func scrollDown() {
         let window = windows.firstMatch
         window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.7))
             .press(forDuration: 0.05, thenDragTo: window.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)),

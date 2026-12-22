@@ -19,6 +19,8 @@ struct DashboardView: View {
                         ProblemLabel(title: "Add your watch key", detail: "Needed for activity, time and settings.", icon: "key.fill")
                     }
                 }
+            } else if !model.isConnected, let problem = model.bluetoothProblem {
+                Section { ProblemLabel(title: "Can't use Bluetooth", detail: problem, icon: "exclamationmark.triangle.fill") }
             } else if case .failed(let reason) = model.link {
                 Section { ProblemLabel(title: "Couldn't reach your watch", detail: reason, icon: "exclamationmark.triangle.fill") }
             }
@@ -213,6 +215,7 @@ struct TodayCard: View {
                 }
             }
             .buttonStyle(.plain)
+            .disabled(!model.isConnected)
             .accessibilityHint("Measures your heart rate for 30 seconds")
         }
         .padding(.vertical, 4)
@@ -230,9 +233,9 @@ struct TodayCard: View {
     private var heartRateCaption: String {
         if model.liveHeartRateRequested { return "Live" }
         if let last = model.activity.latestHeartRate() {
-            return "at \(last.at.formatted(date: .omitted, time: .shortened)) · tap for live"
+            return "at \(last.at.formatted(date: .omitted, time: .shortened))" + (model.isConnected ? " · tap for live" : "")
         }
-        return "Tap for live"
+        return model.isConnected ? "Tap for live" : "Heart rate"
     }
 }
 
@@ -244,7 +247,7 @@ struct ConnectionMenu: View {
         Menu {
             if model.isConnected {
                 Button("Set Time", systemImage: "clock") { Task { await model.syncTime() } }
-                Button("Send Test Notification", systemImage: "bell") { Task { await model.sendTestNotification() } }
+                Button("Test Notification", systemImage: "bell") { Task { await model.sendTestNotification() } }
                 Divider()
                 Button("Disconnect", systemImage: "xmark.circle") { Task { await model.disconnect() } }
             } else if let known = model.settings.knownWatch {
