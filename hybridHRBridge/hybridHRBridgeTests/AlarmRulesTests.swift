@@ -105,6 +105,20 @@ struct SettingsMigrationTests {
         #expect(model.settings.pendingWatchSettings.isEmpty)
     }
 
+    @Test func connectingSendsTheAppsVibration() async throws {
+        let model = AppModel.shared
+        let original = model.settings
+        await model.disconnect()
+        model.settings.vibrationStrength = 100 // the simulated watch starts at 75
+        model.settings.pendingWatchSettings = []
+        await model.connect(KnownWatch(id: UUID(), name: "Demo", isDemo: true))
+        let onWatch = try await model.watch?.readConfiguration().vibrationStrength
+        await model.disconnect()
+        model.settings = original
+        model.settings.pendingWatchSettings = original.pendingWatchSettings
+        #expect(onWatch == 100)
+    }
+
     @Test func appNamesReadNaturally() throws {
         #expect(WatchAppName.display("ringPhoneApp") == "Find Phone")
         #expect(WatchAppName.display("DefaultWatchface") == "Default Watchface")

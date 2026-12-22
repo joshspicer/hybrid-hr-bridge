@@ -34,6 +34,17 @@ extension AppModel {
         }
     }
 
+    /// The app's vibration setting wins: it is sent when the watch's differs or couldn't be read, so the
+    /// watch always matches what the app shows. Then sends whatever was edited while disconnected.
+    func syncWatchSettingsOnConnect() async {
+        let vibration = Self.watchVibration(settings)
+        if config?.vibrationStrength != vibration, !settings.pendingWatchSettings.contains(.configuration) {
+            log.info("Settings", "watch vibration is \(config?.vibrationStrength.map(String.init) ?? "unknown"), sending \(vibration)")
+            await perform("Saving to watch", quiet: true, banner: false) { try await $0.setVibrationStrength(vibration) }
+        }
+        await syncWatchSettings()
+    }
+
     /// Pushes queued settings groups. Returns false if anything is still pending.
     @discardableResult
     func syncWatchSettings() async -> Bool {
@@ -84,11 +95,15 @@ extension AppModel {
         return settings.pendingWatchSettings.isEmpty
     }
 
-    /// GB FossilHRWatchAdapter: "Seems 0,50,75,100 are working" for vibration.
+    /// GB FossilHRWatchAdapter: "Seems 0,50,75,100 are working"; anything else becomes 75.
+    nonisolated static func watchVibration(_ s: AppSettings) -> Int {
+        [0, 50, 75, 100].contains(s.vibrationStrength) ? s.vibrationStrength : 75
+    }
+
     nonisolated static func configurationItems(_ s: AppSettings) -> [ConfigItem] {
         [
             .dailyStepGoal(Int32(s.stepGoal)),
-            .vibrationStrength(UInt8(clamping: [0, 50, 75, 100].contains(s.vibrationStrength) ? s.vibrationStrength : 75)),
+            .vibrationStrength(UInt8(watchVibration(s))),
             .inactivityWarning(s.inactivity),
             .fitness(s.fitness),
             .units(imperial: s.watch.imperialUnits),

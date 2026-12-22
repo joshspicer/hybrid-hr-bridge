@@ -167,6 +167,8 @@ Each round put a filter, then a real iMessage was sent to the locked phone (trac
   the app's saved setting is 75. The app only writes configuration when a setting changes, so 75 was
   likely never written. A silent watch makes an on-screen-only notification easy to miss; this must be
   ruled out before anything else (set vibration in the app, read 0x0800 back, send an iMessage).
+  Since then the app sends its vibration setting on connect whenever the watch's differs
+  (`AppModel.syncWatchSettingsOnConnect`).
 - The items Gadgetbridge does not name are in Fossil's `DeviceConfigKey`; none is a switch:
   0x01 biometric profile, 0x04/0x05 daily calories and goal, 0x06/0x07 active minutes and goal, 0x08 daily
   distance, 0x0B do-not-disturb schedule, 0x0F daily sleep, 0x11 second time zone offset, 0x12 current heart

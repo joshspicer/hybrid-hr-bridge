@@ -137,15 +137,9 @@ extension AppModel {
     }
 
     func applyFitnessSettings() async {
-        let s = settings
+        let items = Self.configurationItems(settings)
         let ok: Void? = await perform("Save settings") { w in
-            try await w.writeConfiguration([
-                .dailyStepGoal(Int32(s.stepGoal)),
-                .vibrationStrength(UInt8(clamping: [0, 50, 75, 100].contains(s.vibrationStrength) ? s.vibrationStrength : 75)),
-                .inactivityWarning(s.inactivity),
-                .fitness(s.fitness),
-                .units(imperial: s.watch.imperialUnits),
-            ])
+            try await w.writeConfiguration(items)
         }
         if ok != nil { show("Settings saved to watch") }
     }

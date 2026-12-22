@@ -312,7 +312,7 @@ final class AppModel {
         }
         if liveHeartRateWanted { await watch?.setLiveHeartRate(true) } // subscriptions reset on reconnect
         if settings.alarmsPendingSync { await syncAlarms(quiet: true) } else { await checkWatchAlarms() }
-        if !settings.pendingWatchSettings.isEmpty { await syncWatchSettings() }
+        await syncWatchSettingsOnConnect()
         if settings.fetchActivityOnConnect { await fetchActivity(quiet: true) }
         if settings.weatherEnabled { await sendWeather(quiet: true) }
         await updateFaceIfOutdated() // before the calendar, which the reinstalled face needs again
