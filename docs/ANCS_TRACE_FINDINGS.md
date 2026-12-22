@@ -118,8 +118,8 @@ At 06:03:09–06:03:10 (icons recs 23268–23299, filters recs 23308–23335) th
 | 0xEB36CB58 | CRC32(`com.apple.mobilephone`) |
 
 That filter was on the watch 2 minutes before the iMessage, whose AppIdentifier was exactly
-`com.apple.MobileSMS`. **So the working theory in `NotificationApps.swift` (the watch matches an ANCS
-AppIdentifier against CRC32 of the bundle ID) is disproved** for this firmware.
+`com.apple.MobileSMS`. **So the watch does not match an ANCS AppIdentifier against plain CRC32 of the
+bundle ID.** (Section 9: the key also covers the trailing NUL.)
 
 ## What this rules out, and what is left
 
@@ -137,8 +137,8 @@ Open hypotheses for why the watch drops it, each testable:
 3. The filter is matched, but the entry needs a field the Android format lacks, or the icon must exist.
    Rounds M1 and M2 (section 6) tested hash variants and text fields: none matched.
 4. ~~Control~~ **Done, 06:32:38:** a proprietary-protocol notification (PlayTextNotification, as
-   Gadgetbridge sends) tagged `com.apple.MobileSMS` (dev server `POST /notify`) **is shown** (buzz and
-   text). So the filter entry is valid and only the ANCS path drops the notification. In that path the
+   Gadgetbridge sends) tagged `com.apple.MobileSMS` (dev server `POST /notify`) **is shown** (text;
+   whether it buzzed was not recorded). So the filter entry is valid and only the ANCS path drops the notification. In that path the
    app sends the package CRC itself; on the ANCS path the watch has to derive a key from the
    AppIdentifier on its own, and that key is evidently not zlib CRC32 of the identifier.
 
@@ -167,9 +167,11 @@ Each round put a filter, then a real iMessage was sent to the locked phone (trac
   the app's saved setting is 75. The app only writes configuration when a setting changes, so 75 was
   likely never written. A silent watch makes an on-screen-only notification easy to miss; this must be
   ruled out before anything else (set vibration in the app, read 0x0800 back, send an iMessage).
-- Items Gadgetbridge does not name: 0x01 (7 bytes), 0x04, 0x05, 0x08 (u32), 0x06, 0x07 (u16),
-  0x0F (8 bytes, zero), 0x12 (1 byte, 0), 0x15 (12 bytes, zero), 0x16 (u16). Their values look like a
-  profile and daily activity counters and goals, not switches. Unverified; left untouched.
+- The items Gadgetbridge does not name are in Fossil's `DeviceConfigKey`; none is a switch:
+  0x01 biometric profile, 0x04/0x05 daily calories and goal, 0x06/0x07 active minutes and goal, 0x08 daily
+  distance, 0x0B do-not-disturb schedule, 0x0F daily sleep, 0x11 second time zone offset, 0x12 current heart
+  rate, 0x15 cycling cadence, 0x16 sleep goal, 0x17/0x18 task tracking goal and value.
+  `VibeStrengthConfig` confirms 0 = OFF, 50 = LOW, 75 = MEDIUM, 100 = HIGH.
 - **Device info 0x0B00**: item 0x0C lists the configuration IDs the firmware supports (exactly the
   ones above); item 0x0A gives file-format versions, notification filter **2.0**, which matches the
   header we write. Nothing in it names ANCS or a phone platform.
@@ -198,9 +200,67 @@ run. The watch protocol lives in Fossil's Java SDK `com.fossil.blesdk`; the UI i
 - The app's `setNotificationFiltering` (Flutter bridge) always sets display config and a vibration
   pattern on every app entry. Gadgetbridge sends neither, and neither did we.
 - Fields `01` and `81` (round M2) do not appear in Fossil's format.
-- Working hypothesis: the ANCS path consults the matched entry's display config (and vibration), and
+- Working hypothesis (not tested): the ANCS path consults the matched entry's display config (and vibration), and
   an entry without `C4` is not displayed. Test A used the proprietary play-notification command, which
   does not. Next test: entries with CRC32+NUL, `C4 01`, `C3 02` for Messages.
+
+## 9. Offline analysis, 2026-12-22 (no watch; traces 3 and 7 plus the SDK)
+
+**The app key includes the NUL: independent proof.** Gadgetbridge hard-codes `B7590080` as the package
+CRC for calls, without explanation. It is exactly `CRC32("com.apple.mobilephone\0")`, the iPhone's Phone
+app in the key format of section 8. So the firmware's world contains iOS bundle IDs hashed with the NUL,
+and our entries (plain CRC32, as Gadgetbridge hashes Android packages) had the wrong key. Plain keys work
+for notifications the phone plays itself only because filter and notification agree.
+
+| Bundle ID | plain CRC32 (ours until now) | with NUL (Fossil) |
+|---|---|---|
+| com.apple.MobileSMS | 3F20D0D9 | **2D32A52D** |
+| com.apple.mobilephone | EB36CB58 | **B7590080** |
+
+The NUL alone is not enough: round M1 had `2D32A52D` on the watch and nothing was shown. M1 lacked `C4`
+and `C3`, the only other difference from Fossil's entries that we know of. Its icon (`icMessage.icon`)
+was on the watch, since the app uploads it with every filter push, so M1 was a fair test of the key.
+
+**Dropped, not shown silently.** At 06:32:51 the watch's notification list was cleared and it sent three
+dismissals (event 04, action 2): message IDs `EEF5EE16`, `80707A70`, `EC6D20E3`. They are exactly the three
+notifications the phone had played (06:22:42, 06:22:58, 06:32:38). The iMessage of 06:05:20 is not among
+them, and no trace has a single ANCS Perform Notification Action (command 02) from the watch, against 108
+Get Notification Attributes. So ANCS notifications most likely never reached the list. Vibration being
+off is then not the explanation for them, though it is still a fault to fix.
+
+**Events on 3dda0006** are `[op][type][seq][data]`; op 1 = request, 2 = notify (`AsyncOperationCode`).
+Types (`AsyncEventType`): 01 JSON, 02 heartbeat, 03 connection parameters, 04 app notification (0 accept,
+1 reject, 2 dismiss, 3 reply), 05 music, 06 background sync, 07 service change, 08 micro app, 09
+authentication request, 0B time sync, 0C battery, 0D encrypted data, 0F alarm sync, 10 watch-app sync, 11
+watch-app event.
+
+- `0106 seq 06 00FF02 00FF01`, which we logged as unknown, is a **background sync request**: get files 02FF
+  (hardware log) and 01FF (activity). Now decoded as `WatchEvent.backgroundSync`.
+- Fossil's SDK has an acknowledgement: `[02][type][seq]` written to 0006, followed by the event's own data
+  for types 06 and 0F. We send none, and the watch repeats both events with a new `seq` on every
+  reconnect. That fits, but the code that decides when to acknowledge did not decompile, so this is not
+  implemented.
+
+**Commands to keep away from** (device-config writes on 0002, from `DeviceConfigOperationCode`):
+CLEAN_UP_DEVICE (`02 F1 23 00 01 00 00 00`) and the legacy OTA enter/reset commands (`02 F1 08`, `02 F1 0A`).
+By their names they reset the watch or its firmware state; their effect is untested and must stay so. The
+app has no code that sends them. It can send REQUEST_PAIRING (`02 16`), as Gadgetbridge does, but only after
+the user confirms the connection on the watch and the watch then reports it is not paired
+(`HybridHRWatch.confirmOnWatch`). Trace 7 has no such write.
+
+**What the Android app can't tell us:** the iPhone filter builder is in shared Dart code
+(`diana_notification_config_transferable_builder_unit.dart`; the strings include `iOSAncsAuthorized`,
+`com.apple.mobilephone`, `com.apple.facetime`, `com.apple.mobilecal`, `com.apple.mobilemail`). It is
+compiled to native code, and `strings` shows names, not logic.
+
+**App change:** `NotificationFilter.app` now writes Fossil's form: key with NUL, `C4 01`, `C3`. Phone is no
+longer listed twice, because `call` already has its key. **Not yet confirmed on hardware.**
+
+Tests, in order:
+
+1. Install the new build, pick Messages under Notifications, lock the phone, receive an iMessage.
+2. Phone the iPhone. The call entry has always had the right key but gained `C4`/`C3` only now, so if calls
+   already showed on the old build, `C4` is not required and the cause is elsewhere.
 
 ## Other observations
 

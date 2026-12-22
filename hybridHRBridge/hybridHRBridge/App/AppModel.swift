@@ -347,7 +347,7 @@ final class AppModel {
             remember("quick reply chosen: \(text) (iOS can't send it automatically)")
         case .dismissNotification(let id): remember("notification \(id) dismissed on watch")
         case .multiButtonPress(let action): remember("multi-press \(action)")
-        case .watchReply: break // logged by the trace; nothing to do
+        case .watchReply, .backgroundSync: break // logged by the trace; nothing to do
         case .alarmLog(let entries):
             // The watch resends its whole log, also after it restarts: only an entry that is new and from
             // the last hour is news.

@@ -141,10 +141,8 @@ public extension HybridHRWatch {
     /// setNotificationConfigurations: icons to 0x0701, then filters to 0x0C00.
     func pushNotificationConfiguration(extraIcons: [NotificationIcon] = [], filters extra: [NotificationFilter]? = nil) async throws {
         try await put(.assetNotificationImages, NotificationIcon.encode(DefaultIcons.all + extraIcons))
-        let appFilters = extra ?? preferences.notificationApps.map {
-            NotificationFilter(packageName: $0, iconName: DefaultIcons.genericName)
-        }
-        try await put(.notificationFilter, NotificationFilter.encode([.generic, .call] + appFilters))
+        let filters = extra.map { [.generic, .call] + $0 } ?? NotificationFilter.list(apps: preferences.notificationApps)
+        try await put(.notificationFilter, NotificationFilter.encode(filters))
     }
 
     /// setQuickRepliesConfiguration: reply icon to 0x0703 and messages to 0x1300.

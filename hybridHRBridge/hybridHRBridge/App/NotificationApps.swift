@@ -5,11 +5,11 @@ import Foundation
 /// iOS hands notifications to the watch itself over ANCS once Share System Notifications is on: Fossil's
 /// own iOS app worked that way (it asked for notifications to show on the Lock Screen, which is what ANCS
 /// shares). The watch also keeps an allow list of apps, the notification filters (0x0C00), and Fossil's
-/// app let you pick which apps are on it. Our list held only "generic" and "call", which would explain
-/// why no iPhone app's notifications appeared. Each app here becomes a filter keyed by the CRC32 of its
-/// bundle ID, as Gadgetbridge keys Android package names (NotificationFilterPutHRRequest). A Bluetooth
-/// trace disproved that the watch matches ANCS app identifiers this way: with com.apple.MobileSMS listed,
-/// the watch fetched an iMessage over ANCS and didn't show it (docs/ANCS_TRACE_FINDINGS.md).
+/// app let you pick which apps are on it. Each app here becomes a filter written the way Fossil's app
+/// writes it: keyed by CRC32 of the bundle ID with its trailing NUL, marked "displayed", with a vibration
+/// pattern (NotificationFilter.app). Until 2026-12-22 the key lacked the NUL and the other two fields were
+/// missing, and iMessages the watch fetched over ANCS never showed. The new form is not yet confirmed on
+/// hardware (docs/ANCS_TRACE_FINDINGS.md, sections 8 and 9).
 ///
 /// iOS doesn't let an app list the other apps installed, so this is a catalogue plus custom bundle IDs.
 enum NotificationApps {

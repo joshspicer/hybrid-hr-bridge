@@ -20,9 +20,17 @@ public enum NotificationType: UInt8, Sendable {
 /// are keyed by CRC32 of the "package name" (on iOS we use bundle identifiers).
 public enum NotificationPayload {
     /// CRC used by Gadgetbridge for calls (bytes 80 00 59 B7, little-endian) — PlayCallNotificationRequest.
+    /// It is `packageCRC("com.apple.mobilephone")`: the iPhone's Phone app in Fossil's key format.
     public static let callPackageCRC: UInt32 = 0xB759_0080
 
-    public static func packageCRC(_ packageName: String) -> UInt32 { CRC32.checksum(packageName) }
+    /// The watch's key for an app: CRC32 of the bundle ID *including its trailing NUL* (Fossil BLE SDK
+    /// `NotificationFilter(String)` and `AppNotification`, Skagen Smartwatches 5.1.20). Gadgetbridge leaves
+    /// the NUL out, which works for notifications it plays itself (filter and notification agree) but
+    /// can't match a key the watch computes. "generic" and "" are Gadgetbridge's own names: kept as is.
+    public static func packageCRC(_ packageName: String) -> UInt32 {
+        if packageName.isEmpty || packageName == "generic" { return CRC32.checksum(packageName) }
+        return CRC32.checksum(Array(packageName.utf8) + [0])
+    }
 
     public static func build(type: NotificationType, flags: UInt8, title: String, sender: String,
                              message: String, packageCRC: UInt32, messageId: UInt32) -> Data {
@@ -104,7 +112,20 @@ public struct NotificationFilter: Equatable, Sendable {
     }
 
     public static let generic = NotificationFilter(packageName: "generic", iconName: "general_white.bin")
-    public static let call = NotificationFilter(packageName: "call", iconName: "icIncomingCall.icon", packageCRC: NotificationPayload.callPackageCRC)
+    public static let call = NotificationFilter(packageName: "call", iconName: "icIncomingCall.icon", packageCRC: NotificationPayload.callPackageCRC,
+                                                displayed: true, vibePattern: 1)
+
+    /// An app's entry as Fossil's app writes it: displayed, with a vibration pattern.
+    public static func app(_ bundleID: String) -> NotificationFilter {
+        let isMessages = bundleID == "com.apple.MobileSMS"
+        return NotificationFilter(packageName: bundleID, iconName: isMessages ? DefaultIcons.messageName : DefaultIcons.genericName,
+                                  displayed: true, vibePattern: isMessages ? 2 : bundleID == "com.apple.mobilemail" ? 3 : 4)
+    }
+
+    /// The whole list for the chosen apps. Phone is already there: `call` has its key.
+    public static func list(apps: [String]) -> [NotificationFilter] {
+        [.generic, .call] + apps.map(app).filter { $0.packageCRC != NotificationPayload.callPackageCRC }
+    }
 
     /// Source: NotificationFilterPutHRRequest.createFile
     public static func encode(_ filters: [NotificationFilter]) -> Data {

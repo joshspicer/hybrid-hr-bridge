@@ -25,7 +25,7 @@ extension DevServer {
             }
             if req.query["keep"] == "1" {
                 filters += model.settings.watch.notificationApps.map {
-                    NotificationFilter(packageName: $0, iconName: DefaultIcons.genericName)
+                    NotificationFilter.app($0)
                 }
             }
             guard let w = model.watch, model.isConnected else { throw FossilError.notConnected }

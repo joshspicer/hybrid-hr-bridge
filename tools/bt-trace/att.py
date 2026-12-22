@@ -55,6 +55,7 @@ SECRET_SMP = {3, 4, 6, 7, 8, 0x0A, 0x0C, 0x0D}
 def main(path, show_all):
     conns = {}           # handle -> peer address string
     peers_db = {}        # (handle, side) -> {attr handle: uuid name}; side 'phone' = phone is server
+    by_addr = {}         # peer address -> its attribute names (iOS caches a bonded peer's GATT across links)
     pending = {}         # handle -> last request from each direction (for responses)
     frag = {}            # (handle, dir) -> bytes being reassembled
     watch_handles = set()
@@ -68,6 +69,10 @@ def main(path, show_all):
                     status, h, role, atype = p[3], struct.unpack_from('<H', p, 4)[0], p[6], p[7]
                     addr = ':'.join('%02X' % b for b in p[8:14][::-1])
                     conns[h] = addr
+                    if status == 0:  # connection handles are reused: don't carry another device's names over
+                        peers_db[(h, 'peer')] = by_addr.setdefault(addr, {})
+                        peers_db[(h, 'phone')] = {}
+                        frag.pop((h, '>'), None); frag.pop((h, '<'), None)
                     print(f'{n:6} {ts} LE Connection Complete status={status:#x} handle={h:#06x} role={"central" if role == 0 else "peripheral"} peer={addr} type={atype}')
                 elif sub == 0x03 and show_all:
                     st, h, iv, lat, to = struct.unpack_from('<BHHHH', p, 3)
