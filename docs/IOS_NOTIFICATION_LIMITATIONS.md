@@ -1,113 +1,33 @@
-# iOS Notification Architecture for Fossil Hybrid HR
+# iPhone notifications on the watch: current status
 
-## ⚠️ Current Status: Notifications Not Working (Reason Unknown)
+**Not working yet (2026-12-22).** The latest fix is waiting for a test on the real watch.
 
-After extensive testing, we were unable to get notifications to display on the watch. We don't know why. This document describes what we tried and what we observed. See [NOTIFICATION_RESEARCH.md](NOTIFICATION_RESEARCH.md) for detailed protocol research.
+The watch reads notifications from iOS itself over ANCS, once **Share System Notifications** is on for it in
+iPhone Settings ▸ Bluetooth. An iOS app can't read other apps' notifications, so this is the only route.
 
-## What We Know For Certain
+## What is known
 
-1. **iOS shows "Share System Notifications" toggle** for the watch in Bluetooth settings
-2. **`peripheral.ancsAuthorized` returns `true`** after enabling the toggle
-3. **Notifications don't appear on the watch** despite the above
-4. **The proprietary protocol data is accepted** - watch returns success code `0x05` ("file written/applied")
-5. **Notifications still don't display** even when proprietary protocol succeeds
+| Step | Status |
+|---|---|
+| iOS offers each notification to the watch over ANCS | Works (Bluetooth trace, 2026-12-17) |
+| The watch fetches the app, title and text | Works (same trace) |
+| The watch shows it | **Doesn't happen** |
+| Notifications this app sends over Fossil's protocol (Send a Test Notification) | Work |
 
-## What We Don't Know
+The watch keeps an allow list of apps, the notification filters (0x0C00). Our entries had the wrong key and
+lacked two fields that Fossil's own app always writes. `NotificationFilter.app` now writes Fossil's format.
 
-- Whether the watch actually supports ANCS (we haven't proven or disproven this)
-- Why enabling "Share System Notifications" doesn't result in notifications appearing
-- Why the proprietary Fossil protocol succeeds but doesn't display anything
-- What Gadgetbridge does differently on Android that makes it work
+Evidence, packet by packet, and the next tests: [ANCS_TRACE_FINDINGS.md](ANCS_TRACE_FINDINGS.md).
 
-## Our Theories (Unproven)
+## Things to know
 
-### Theory 1: Watch Doesn't Implement ANCS Client
-The watch might not actually implement an ANCS client, meaning iOS's "Share System Notifications" toggle does nothing useful. The toggle might appear for any bonded BLE device regardless of actual ANCS support.
+- The app connects with `CBConnectPeripheralOptionRequiresANCS`, which makes iOS offer to share
+  notifications (`BLECentral.connectOptions`).
+- `CBPeripheral.ancsAuthorized` can't be trusted: on hardware it read false with the toggle on
+  (2026-12-16), and other developers
+  [report the same](https://www.anycodings.com/1questions/960555/cbperipheralancsauthorized-info-is-unreliable).
+  The app shows it only as a hint.
+- Notifications need to show on the Lock Screen, which is what Fossil's app asked for too
+  ([Fossil Hybrid FAQ](https://support.fossilgroup.com/s/article/Hybrid-FAQ-1624595813884)).
 
-**Evidence for:** Watch doesn't expose ANCS service UUID when we scan its services.
-**Evidence against:** Why would iOS show the toggle if it doesn't work?
-
-### Theory 2: ANCS Works But Needs Additional Setup
-ANCS might be supported but require additional configuration on the watch side (via the proprietary protocol) that we haven't discovered.
-
-**Evidence for:** Gadgetbridge sends notification filter configuration before ANCS would work.
-**Evidence against:** We tried uploading filters and they were accepted, but still nothing displayed.
-
-### Theory 3: Missing Watchface/Widget
-The watch might require a specific watchface with a notification widget enabled for notifications to display.
-
-**Evidence for:** Gadgetbridge code checks `isNotificationWidgetVisible()`.
-**Evidence against:** We haven't tested this - it's speculation.
-
-### Theory 4: Icon Dependencies
-The watch might require notification icons to be uploaded before displaying notifications. Our icon uploads consistently fail with error code `0x02` ("OPERATION_IN_PROGRESS").
-
-**Evidence for:** Gadgetbridge uploads icons as part of notification setup.
-**Evidence against:** Filters uploaded successfully without icons, theoretically should work.
-
-## What We Can Observe
-
-### ANCS Authorization Status
-
-iOS does report ANCS authorization via CoreBluetooth:
-
-```swift
-// CBPeripheral property (iOS 13+)
-let authorized = peripheral.ancsAuthorized
-
-// CBCentralManagerDelegate callback
-func centralManager(_ central: CBCentralManager, 
-                    didUpdateANCSAuthorizationFor peripheral: CBPeripheral)
-```
-
-Our app monitors this. It reports `true` after enabling "Share System Notifications", but notifications still don't appear. This could mean:
-- ANCS isn't actually supported despite the property being true
-- ANCS is supported but something else is missing
-- We have a bug somewhere
-
-### The Toggle Exists
-
-1. Go to **iOS Settings → Bluetooth**
-2. Tap the **(i)** next to your watch
-3. **"Share System Notifications"** toggle is present
-
-Enabling this alone doesn't make notifications work in our testing.
-
-## What Our App Actually Provides (Working Features)
-
-These features DO work:
-- ✅ Device discovery and connection
-- ✅ Secret key authentication
-- ✅ Battery status monitoring
-- ✅ Activity data sync (steps, heart rate, calories)
-- ✅ Time synchronization
-- ✅ Watch app installation (.wapp files)
-- ✅ Debug logging
-
-This does NOT work (yet):
-- ❌ Notifications (ANCS or proprietary) - reason unknown
-
-## Platform Comparison
-
-| Feature | iOS | Android (Gadgetbridge) |
-|---------|-----|------------------------|
-| System notifications | ❌ Not working (unknown why) | ✅ Works |
-| Proprietary protocol | Data accepted, not displayed | ✅ Works |
-
-## Next Steps for Investigation
-
-1. **Sniff Gadgetbridge traffic** - Capture working Android → watch communication with Wireshark
-2. **Test with notification widget** - Try a watchface that explicitly has notification support
-3. **Compare firmware versions** - Check if behavior varies by firmware
-4. **Try different watch models** - Test on Fossil HR vs Skagen Hybrid
-5. **Deep dive ANCS** - Investigate if we need to do something on the app side for ANCS to work
-
-## References
-
-- [NOTIFICATION_RESEARCH.md](NOTIFICATION_RESEARCH.md) - Detailed protocol documentation
-- [ANCS Specification](https://developer.apple.com/library/archive/documentation/CoreBluetooth/Reference/AppleNotificationCenterServiceSpecification/) - Apple's official docs
-- [Gadgetbridge Fossil HR Wiki](https://codeberg.org/Freeyourgadget/Gadgetbridge/wiki/Fossil-Hybrid-HR) - Works on Android
-
-## Conclusion
-
-We don't have a working solution for notifications. The watch accepts all our protocol messages with success codes, but nothing displays. We have theories but haven't proven or disproven any of them. Further investigation needed.
+Earlier research, partly disproved since: [NOTIFICATION_RESEARCH.md](NOTIFICATION_RESEARCH.md).

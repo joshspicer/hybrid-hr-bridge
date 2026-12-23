@@ -6,10 +6,12 @@ import FossilKit
 /// Off by default; every request needs `Authorization: Bearer <token>` (or `?token=`).
 ///
 ///   GET  /status                    watch + connection summary (JSON)
+///   GET  /config                    every item of the watch's configuration file, read-only (text)
 ///   GET  /apps                      installed apps (JSON)
 ///   POST /install                   body = .wapp → installs it
 ///   POST /json                      body = JSON → raw put to the watch (e.g. push config to your app)
 ///   POST /notify                    body = {"sender": "...", "message": "...", "app": "generic"}
+///   POST /notify/clear              dismisses the notifications this app sent (like the button in Settings)
 ///   POST /activate?name=X  /start?name=X  /uninstall?name=X
 ///   GET  /download?handle=0x0B00    raw file from the watch
 ///   GET  /logs?lines=500            recent records (filters below; `format=jsonl` for structured)
@@ -145,6 +147,13 @@ final class DevServer: ModelLinked {
         do {
             switch (req.method, req.path) {
             case ("GET", "/status"): return .json(model.statusSummary)
+            case ("GET", "/config"):
+                guard let w = model.watch else { throw FossilError.notConnected }
+                let lines = try await w.readConfiguration().items.map { item in
+                    if case .unknown(let id, let content) = item { return String(format: "0x%04X unknown ", id) + content.hex }
+                    return String(format: "0x%04X ", item.id) + String(describing: item)
+                }
+                return .text(200, lines.joined(separator: "\n") + "\n")
             case ("GET", "/apps"): return .json(["apps": model.apps.map { ["name": $0.name, "version": $0.version, "watchface": $0.isWatchface] }])
             case ("POST", "/install"): return .text(200, try await model.install(req.body) + "\n")
             case ("POST", "/json"):
@@ -154,6 +163,10 @@ final class DevServer: ModelLinked {
                 let obj = (try? JSONSerialization.jsonObject(with: req.body) as? [String: String]) ?? [:]
                 try await model.sendNotification(app: obj["app"] ?? "generic", sender: obj["sender"] ?? "hrtool", message: obj["message"] ?? "Hello from hrtool")
                 return .text(200, "sent\n")
+            case ("POST", "/notify/clear"):
+                let count = model.sentNotificationIDs.count
+                await model.clearSentNotifications()
+                return .text(200, "cleared \(count - model.sentNotificationIDs.count) of \(count)\n")
             case ("POST", "/activate"), ("POST", "/start"), ("POST", "/uninstall"):
                 guard let app = model.apps.first(where: { $0.name == req.query["name"] }) else { return .text(404, "no such app\n") }
                 if req.path == "/activate" { await model.activate(app) }

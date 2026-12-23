@@ -1,0 +1,35 @@
+{
+  "configurations" : [
+    {
+      "id" : "3A0C6B0E-7C1B-4C55-9E1D-6F0B7B5C2A11",
+      "name" : "Default",
+      "options" : {}
+    }
+  ],
+  "defaultOptions" : {
+    "targetForVariableExpansion" : {
+      "containerPath" : "container:hybridHRBridge.xcodeproj",
+      "identifier" : "0A1953662F103FA60019845C",
+      "name" : "hybridHRBridge"
+    }
+  },
+  "testTargets" : [
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:hybridHRBridge.xcodeproj",
+        "identifier" : "0A1953732F103FA70019845C",
+        "name" : "hybridHRBridgeTests"
+      }
+    },
+    {
+      "parallelizable" : false,
+      "target" : {
+        "containerPath" : "container:hybridHRBridge.xcodeproj",
+        "identifier" : "0A19537D2F103FA70019845C",
+        "name" : "hybridHRBridgeUITests"
+      }
+    }
+  ],
+  "version" : 1
+}

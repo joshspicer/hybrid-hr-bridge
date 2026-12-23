@@ -68,6 +68,8 @@ struct LinkStatus: View {
         }
     }
 
+    private var searching: String { model.bluetoothProblem == nil ? "Looking for your watch…" : "No Bluetooth" }
+
     private var text: String {
         switch model.link {
         case .connected:
@@ -76,10 +78,10 @@ struct LinkStatus: View {
         case .connecting:
             switch model.phase {
             case .waitingForWatchConfirmation: return "Press a button on the watch"
-            case .authenticating, .initializing, .readingDeviceInfo: return "Connecting…"
+            case .disconnected: return searching // no Bluetooth link yet; this can wait until the watch is in range
             default: return "Connecting…"
             }
-        case .reconnecting: return "Looking for your watch…"
+        case .reconnecting: return searching
         case .failed: return "Not connected"
         case .idle: return "Not connected"
         }
@@ -119,7 +121,7 @@ struct StatTile: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(12)
-        .background(.background.secondary, in: RoundedRectangle(cornerRadius: 14))
+        .background(Color(.secondarySystemGroupedBackground), in: RoundedRectangle(cornerRadius: 14))
     }
 }
 

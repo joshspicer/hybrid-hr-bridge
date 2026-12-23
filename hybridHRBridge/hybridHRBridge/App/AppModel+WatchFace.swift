@@ -6,16 +6,17 @@ import FossilKit
 /// The bundled "At a Glance" watchfaces (apps/ataglance). The face keeps time and moves to the next event
 /// on its own; this file sends what only the phone knows, under `customWatchFace._.config.*` (the
 /// namespace Gadgetbridge's face uses, which the calendar sync and button setup also target): icons,
-/// utc_offset (minutes), hour24 and wx (AppModel+Aviation). The full key list is at the top of app.js.
+/// utc_offset (minutes), hour24, wx (AppModel+Aviation) and tz2 (SecondZone). The full key list is at the top of app.js.
 /// To add an icon: draw it into the face (icon_images in app.js), then add a rule to `faceIcons()`.
-enum WatchFace {
+nonisolated enum WatchFace { // constant data and bundle lookups, used from nonisolated default arguments
     /// The designs, each its own watch app built from the same app.js (apps/ataglance, `make bundle`), so
     /// a face only carries its own layouts. All read the same `customWatchFace._.config.*` keys, which the
     /// watch hands to whichever face is showing, so switching designs needs nothing resent.
     static let designs: [(name: String, title: String, summary: String)] = [
-        ("ataGlance", "At a Glance", "Flight category and runway joined in one pill."),
-        ("ataGlanceSplit", "At a Glance Split", "Flight category and runway in two pills."),
+        ("ataGlance", "At a Glance", "Date, UTC hour, airport weather, rain and temperature, next event."),
     ]
+    /// Designs this app no longer ships; `updateFaceIfOutdated` takes them off the watch.
+    static let retired = ["ataGlanceSplit"]
     static let name = designs[0].name
     static func isOurs(_ app: String) -> Bool { designs.contains { $0.name == app } }
     static func bundled(_ name: String) -> Data? {
@@ -29,10 +30,10 @@ enum WatchFace {
     /// The status icons the face can show, with the rule for each (for the settings screen).
     static let iconRules: [(name: String, title: String, symbol: String)] = [
         ("alarm", "An alarm is set on the watch", "alarm"),
-        ("focus", "A Focus is on (set up in Settings ▸ Focus)", "moon.fill"),
-        ("rain", "Rain is likely today (50% or more)", "umbrella.fill"),
+        ("focus", "A Focus is on", "moon.fill"),
         ("phone_low", "iPhone battery is below 20%", "iphone.gen3"),
-        ("no_phone", "The watch can't reach this app (shown by the watch itself)", "iphone.slash"),
+        ("watch_low", "Watch battery is below 20%", "applewatch"),
+        ("no_phone", "The watch can't reach this app", "iphone.slash"),
     ]
 }
 
@@ -45,11 +46,11 @@ extension AppModel {
         var icons: [String] = []
         if settings.alarms.contains(where: \.enabled), !settings.alarmsPendingSync { icons.append("alarm") }
         if settings.focusActive { icons.append("focus") }
-        if let report = services.weather.lastReport, settings.weatherEnabled, report.rainChance >= 50 { icons.append("rain") }
         let device = UIDevice.current
         if device.isBatteryMonitoringEnabled, device.batteryLevel >= 0, device.batteryLevel < 0.2, device.batteryState == .unplugged {
             icons.append("phone_low")
         }
+        if let watch = battery, watch < 20 { icons.append("watch_low") } // read on connect and when the watch reports it
         return icons
     }
 
@@ -60,8 +61,11 @@ extension AppModel {
         let status: [String: Any] = [
             "customWatchFace._.config.icons": faceIcons(),
             "customWatchFace._.config.utc_offset": TimeZone.current.secondsFromGMT() / 60,
-            "customWatchFace._.config.hour24": !(DateFormatter.dateFormat(fromTemplate: "j", options: 0, locale: .current) ?? "").contains("a"),
+            "customWatchFace._.config.hour24": faceHour24,
             "customWatchFace._.config.wx": aviationWatchStatus(),
+            "customWatchFace._.config.pills": facePills(),
+            "customWatchFace._.config.sun": faceSunEvents(),
+            "customWatchFace._.config.tz2": SecondZone.status(settings.secondZone, custom: settings.secondZoneLabel),
         ]
         // Sorted JSON, so nested dictionaries compare the same every time.
         let key = (try? JSONSerialization.data(withJSONObject: status, options: [.sortedKeys])).map { String(decoding: $0, as: UTF8.self) } ?? ""
@@ -79,6 +83,13 @@ extension AppModel {
     /// After an app update, replaces each installed design with its bundled build (on connect). The face's
     /// settings live on the phone and are sent again right after, so nothing is lost.
     func updateFaceIfOutdated() async {
+        // A retired design (At a Glance Split, 2026-12) comes off the watch, which has little room for apps
+        // (docs/IPHONE_INTEGRATION.md). Nothing is lost: a face's settings live in this app.
+        for app in apps.filter({ WatchFace.retired.contains($0.name) }) {
+            if settings.selectedWatchface == app.name { await useAtAGlanceFace() }
+            log.info("Face", "removing \(app.name): this app no longer includes it")
+            await uninstall(app)
+        }
         for app in apps where WatchFace.isOurs(app.name) && settings.faceBuilds[app.name] != WatchFace.build(of: app.name) {
             log.info("Face", "updating \(app.name)")
             do {

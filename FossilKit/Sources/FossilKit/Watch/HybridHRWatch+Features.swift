@@ -130,20 +130,18 @@ public extension HybridHRWatch {
     func pushButtons(_ layout: ButtonLayout? = nil) async throws {
         if let layout { preferences.buttons = layout }
         let names = Set(installedApps.map(\.name))
-        let available = preferences.buttons.assignments(firmware: identity.firmware)
-            .filter { names.contains($0.appName) || ($0.appName == "workoutApp" && !names.isEmpty) }
-        try await sendJSON(WatchJSON.buttons(available))
+        let all = preferences.buttons.assignments(firmware: identity.firmware)
+        let available = all.filter { names.contains($0.appName) || ($0.appName == "workoutApp" && !names.isEmpty) }
+        let face = all.filter { available.contains($0) || ButtonLayout.faceActions.contains($0.appName) }
+        try await sendJSON(WatchJSON.buttons(available, face: face))
     }
 
     // MARK: Notifications
 
     /// setNotificationConfigurations: icons to 0x0701, then filters to 0x0C00.
-    func pushNotificationConfiguration(extraIcons: [NotificationIcon] = [], filters extra: [NotificationFilter]? = nil) async throws {
-        try await put(.assetNotificationImages, NotificationIcon.encode(DefaultIcons.all + extraIcons))
-        let appFilters = extra ?? preferences.notificationApps.map {
-            NotificationFilter(packageName: $0, iconName: DefaultIcons.genericName)
-        }
-        try await put(.notificationFilter, NotificationFilter.encode([.generic, .call] + appFilters))
+    func pushNotificationConfiguration() async throws {
+        try await put(.assetNotificationImages, NotificationIcon.encode(DefaultIcons.all))
+        try await put(.notificationFilter, NotificationFilter.encode(NotificationFilter.list(apps: preferences.notificationApps)))
     }
 
     /// setQuickRepliesConfiguration: reply icon to 0x0703 and messages to 0x1300.

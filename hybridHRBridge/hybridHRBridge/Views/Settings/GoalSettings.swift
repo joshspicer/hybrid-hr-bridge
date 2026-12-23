@@ -88,7 +88,7 @@ struct WorkoutDetectionSettings: View {
                 Toggle("Ask Before Recording", isOn: a.askFirst)
             }
         } footer: {
-            if footer { WatchSyncFooter(note: "The watch starts recording on its own once you've been moving this long.") }
+            if footer { WatchSyncFooter(note: "The watch starts recording on its own once you've been moving for the time you set.") }
         }
     }
 }

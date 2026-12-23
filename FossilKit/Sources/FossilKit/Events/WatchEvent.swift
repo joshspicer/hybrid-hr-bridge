@@ -27,6 +27,9 @@ public enum WatchEvent: Sendable, Equatable {
     /// as `{"res":{"master._.config.resp":{}}}` right after connecting. Gadgetbridge ignores these too (it
     /// only handles "req").
     case watchReply(String)
+    /// `[01][06][seq]` + `[len]` × `[action][minor][major]` — the watch asks the phone to sync files (action 0 = get):
+    /// on hardware, 02FF (hardware log) and 01FF (activity). Fossil BLE SDK `BackgroundSyncEvent`.
+    case backgroundSync(seq: UInt8, handles: [UInt16])
     case heartRate(Int)
     case battery(percent: Int)
     case unknown(Characteristic, Data)
@@ -74,6 +77,16 @@ public enum WatchEvent: Sendable, Equatable {
             guard v.count == 4 else { return .unknown(.events, v) }
             if let cmd = MusicWatchCommand(rawValue: v[3]) { return .music(cmd) }
             return .multiButtonPress(action: v[3])
+        case 0x06:
+            // Chains of `len` bytes, each a run of 3-byte frames (BackgroundSyncEvent.Companion).
+            var handles: [UInt16] = [], i = 3
+            while i < v.count {
+                let end = i + 1 + Int(v.byte(i))
+                guard end <= v.count, (end - i - 1) % 3 == 0 else { return .unknown(.events, v) }
+                handles += stride(from: i + 1, to: end, by: 3).map { UInt16(v.byte($0 + 2)) << 8 | UInt16(v.byte($0 + 1)) }
+                i = end
+            }
+            return handles.isEmpty ? .unknown(.events, v) : .backgroundSync(seq: v.byte(2), handles: handles)
         case 0x0F:
             return AlarmLogEntry.parseLog(v).map(WatchEvent.alarmLog) ?? .unknown(.events, v)
         case 0x08:
@@ -184,6 +197,7 @@ extension WatchEvent: CustomStringConvertible {
         case .music(let cmd): "music \(cmd)"
         case .multiButtonPress(let action): "multi-press \(action)"
         case .watchReply(let json): "reply \(json)"
+        case .backgroundSync(_, let handles): "asks to sync \(handles.map { String(format: "%04X", $0) }.joined(separator: ", "))"
         case .call(let accept): accept ? "call accepted" : "call rejected"
         case .dismissNotification(let id): "notification \(id) dismissed"
         case .quickReply(let callId, let choice): "quick reply \(choice) for call \(callId)"

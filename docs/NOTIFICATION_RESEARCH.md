@@ -1,5 +1,10 @@
 # Fossil Hybrid HR Notification Research
 
+> **Correction (2026-12-17):** a Bluetooth trace shows the watch *is* an ANCS client: it subscribes to
+> the iPhone's ANCS, fetches every notification's app, title and text, and still doesn't show it. The
+> "no ANCS client" conclusion below came from looking for the ANCS service on the watch, but the iPhone
+> serves ANCS. See [ANCS_TRACE_FINDINGS.md](ANCS_TRACE_FINDINGS.md).
+
 This document summarizes extensive research into implementing iOS notification delivery on Fossil/Skagen Hybrid HR watches. **This feature was not successfully implemented** - the watch accepts all notification data but never displays it on screen.
 
 ## TL;DR

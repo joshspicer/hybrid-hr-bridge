@@ -71,7 +71,7 @@ final class FormatTests: XCTestCase {
         XCTAssertEqual(p.u16LE(at: 0), UInt16(p.count))
         XCTAssertEqual(Array(p[2...9]), [10, 3, 0x02, 4, 4, 20, 4, 3])
         XCTAssertEqual(p.u32LE(at: 10), 7)
-        XCTAssertEqual(p.u32LE(at: 14), CRC32.checksum("com.apple.MobileSMS"))
+        XCTAssertEqual(p.u32LE(at: 14), CRC32.checksum("com.apple.MobileSMS\0"))
         let call = NotificationPayload.call(caller: "Bob", start: true, quickReplies: true)
         XCTAssertEqual(call[3], 1)          // incoming call
         XCTAssertEqual(call[4], 0x38)       // flags with quick replies

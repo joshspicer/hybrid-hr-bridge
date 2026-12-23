@@ -20,6 +20,17 @@ extension AppModel {
             // A wrist flick on At a Glance. The reply closes the watch's request; the data follows as pushes.
             await reply(req, [:])
             await refreshFaceData(reason: "wrist flick")
+        case "wx_refresh":
+            // At a Glance asks every Update Every minutes and, once its report is out of date, every few
+            // minutes until a new one comes: the watch waking the app is how this polls in the background.
+            // The face gets only what changed (updateWatchFace dedupes), so an ask with nothing new is silent.
+            await reply(req, [:])
+            if settings.aviation.enabled { await refreshAviationWeather(force: aviationFetchWorthwhile) }
+            // Local weather rides along (cached for 30 minutes), for the face's rain and temperature pills.
+            if settings.weatherEnabled, faceInstalled {
+                _ = await services.weather.currentReport()
+                await updateWatchFace()
+            }
         case "shortcut_run":
             await runButtonShortcut(app: json["app"] as? String ?? "", request: req)
         case "log":

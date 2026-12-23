@@ -80,6 +80,8 @@ struct SettingsView: View {
 
             Section {
                 NavigationLink { DeveloperView() } label: { SettingLabel("Developer", icon: "hammer.fill", color: .gray) }
+            } footer: {
+                Text("Version \(GitCommit.versionText)")
             }
         }
         .navigationTitle("Settings")

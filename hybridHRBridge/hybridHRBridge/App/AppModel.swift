@@ -33,8 +33,9 @@ final class AppModel {
             settings.save()
             if settings.alarms != oldValue.alarms { alarmsDidChange(from: oldValue.alarms) }
             watchSettingsDidChange(from: oldValue)
-            if settings.alarms != oldValue.alarms || settings.phoneBackupAlarms != oldValue.phoneBackupAlarms {
-                PhoneBackupAlarms.reconcile(settings.alarms, backups: settings.phoneBackupAlarms)
+            if settings.alarms != oldValue.alarms || settings.phoneBackupAlarms != oldValue.phoneBackupAlarms
+                || settings.phoneBackupDelays != oldValue.phoneBackupDelays {
+                PhoneBackupAlarms.reconcile(settings.alarms, backups: settings.phoneBackupAlarms, delays: settings.phoneBackupDelays)
             }
         }
     }
@@ -42,6 +43,7 @@ final class AppModel {
     var phase: WatchPhase = .disconnected
     var identity: WatchIdentity?
     var authenticated = false
+    var bluetoothProblem: String? // why Bluetooth can't be used, while it can't: reconnecting would hide it otherwise
     var apps: [InstalledApp] = []
     var config: WatchConfiguration?
     var battery: Int?
@@ -57,17 +59,17 @@ final class AppModel {
     var aviationError: String?
     @ObservationIgnored var aviationPolling: Task<Void, Never>?
     var appActive = false
-    var lastActivitySync: Date? = UserDefaults.standard.object(forKey: "lastActivitySync") as? Date {
-        didSet { UserDefaults.standard.set(lastActivitySync, forKey: "lastActivitySync") }
-    }
     /// Label of the operation in progress (shown as a progress banner).
     var busy: String?
     var uploadProgress: Double?
     var toast: Toast?
     var recentEvents: [String] = []
-    /// An iPhone backup alarm ringing while the app is open (AlarmKit only shows its UI in the background).
-    struct RingingAlarm: Equatable, Identifiable { let id: UUID; let title: String }
+    /// The iPhone backup alarm the app is showing in front: ringing, or counting down (ringsAt set).
+    struct RingingAlarm: Equatable, Identifiable { let id: UUID; let title: String; var ringsAt: String? = nil }
     var ringingPhoneAlarm: RingingAlarm?
+    /// Notifications this app put on the watch this session (sendTestNotification, sendNotification), to clear them.
+    var sentNotificationIDs: [UInt32] = []
+    var notificationsShared: Bool? // iOS shares notifications with the watch (ANCS); nil = unknown. See BLECentral.connectOptions
     var activityRevision = 0
 
     let activity = ActivityStore()
@@ -76,7 +78,7 @@ final class AppModel {
     private(set) var simulator: SimulatedWatch?
     @ObservationIgnored private var central: BLECentral?
     @ObservationIgnored private var tasks: [Task<Void, Never>] = []
-    @ObservationIgnored private var reconnectTask: Task<Void, Never>?
+    @ObservationIgnored var reconnectTask: Task<Void, Never>?
     @ObservationIgnored var alarmSyncTask: Task<Void, Never>?
     @ObservationIgnored var settingsSyncTask: Task<Void, Never>?
     @ObservationIgnored var calendarPushTask: Task<Void, Never>?
@@ -128,6 +130,8 @@ final class AppModel {
         c.onDisconnect = { [weak self] id, error in
             Task { @MainActor [weak self] in self?.linkDropped(id, error) }
         }
+        c.onANCSAuthorization = { [weak self] _, shared in Task { @MainActor [weak self] in self?.notificationsShared = shared } }
+        c.onPoweredOn = { [weak self] in Task { @MainActor [weak self] in self?.bluetoothCameBack() } }
         central = c
         return c
     }
@@ -188,6 +192,7 @@ final class AppModel {
         } catch {
             log.error("App", String(format: "connection attempt failed after %.1fs: %@", Date().timeIntervalSince(started), error.localizedDescription))
             await teardown()
+            if case BLEError.bluetoothUnavailable = error { bluetoothProblem = error.localizedDescription }
             // Don't leave a half-initialised BLE link up (the watch only talks to one phone).
             if !known.isDemo { central?.disconnect(known.id) }
             link = .failed(error.localizedDescription)
@@ -244,7 +249,7 @@ final class AppModel {
 
     /// Reconnect loop: one quick retry, then a pending connect that waits for the watch to come
     /// back in range. Errors (e.g. Bluetooth off) back off exponentially up to a minute.
-    private func scheduleReconnect(_ known: KnownWatch) {
+    func scheduleReconnect(_ known: KnownWatch) {
         guard settings.autoReconnect, !userDisconnected, !known.isDemo, reconnectTask == nil else { return }
         reconnectTask = Task { [weak self] in
             var delay: UInt64 = 2
@@ -286,15 +291,27 @@ final class AppModel {
         if let b = config?.battery?.percentage { battery = b } else { battery = try? await w.readBattery() }
     }
 
+    /// Re-reads ANCS sharing: after authenticating (the link is encrypted by then) and on the Notifications screen.
+    func refreshNotificationsShared() { notificationsShared = settings.knownWatch.flatMap { $0.isDemo ? nil : central?.ancsAuthorized($0.id) } }
+
     private func afterConnect() async {
+        refreshNotificationsShared()
         guard authenticated else {
             show("Connected without authentication — set the watch key for activity, time and settings.", error: true)
             return
         }
         expireOneShotAlarms()
+        if !apps.isEmpty, !apps.contains(where: { InstalledApp.knownStockVersions[$0.name] != nil }) {
+            log.warning("Apps", "the watch has none of its built-in apps (main menu, notifications…); only the official app reinstalls them")
+        }
+        let buttons = settings.watch.buttons.fillingDeadDefaults(installed: Set(apps.map(\.name)))
+        if buttons != settings.watch.buttons {
+            log.info("Buttons", "default buttons for apps the watch doesn't have now open the notification panel / main menu")
+            settings.watch.buttons = buttons // sent to the watch with the other watch settings
+        }
         if liveHeartRateWanted { await watch?.setLiveHeartRate(true) } // subscriptions reset on reconnect
         if settings.alarmsPendingSync { await syncAlarms(quiet: true) } else { await checkWatchAlarms() }
-        if !settings.pendingWatchSettings.isEmpty { await syncWatchSettings() }
+        await syncWatchSettingsOnConnect()
         if settings.fetchActivityOnConnect { await fetchActivity(quiet: true) }
         if settings.weatherEnabled { await sendWeather(quiet: true) }
         await updateFaceIfOutdated() // before the calendar, which the reinstalled face needs again
@@ -312,7 +329,7 @@ final class AppModel {
     private func handle(_ event: WatchEvent) async {
         switch event {
         case .heartRate(let bpm): heartRateReading(bpm)
-        case .battery(let pct): battery = pct
+        case .battery(let pct): battery = pct; await updateWatchFace() // the face's low-battery icon
         case .heartbeat: break
         case .music(let cmd): services.music.handle(cmd)
         case .request(let req):
@@ -329,7 +346,7 @@ final class AppModel {
             remember("quick reply chosen: \(text) (iOS can't send it automatically)")
         case .dismissNotification(let id): remember("notification \(id) dismissed on watch")
         case .multiButtonPress(let action): remember("multi-press \(action)")
-        case .watchReply: break // logged by the trace; nothing to do
+        case .watchReply, .backgroundSync: break // logged by the trace; nothing to do
         case .alarmLog(let entries):
             // The watch resends its whole log, also after it restarts: only an entry that is new and from
             // the last hour is news.
@@ -355,7 +372,7 @@ final class AppModel {
         toast = Toast(message: message, isError: error)
         let id = toast?.id
         Task { [weak self] in
-            try? await Task.sleep(nanoseconds: 4_000_000_000)
+            try? await Task.sleep(for: .seconds(error ? 8 : 4)) // errors take longer to read; a tap dismisses either
             if self?.toast?.id == id { self?.toast = nil }
         }
     }

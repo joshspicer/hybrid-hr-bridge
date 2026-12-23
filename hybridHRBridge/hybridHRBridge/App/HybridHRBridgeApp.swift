@@ -56,11 +56,15 @@ struct RootView: View {
         .overlay(alignment: .bottom) { ToastView() }
         .alert(model.ringingPhoneAlarm?.title ?? "Alarm", isPresented: Binding(
             get: { model.ringingPhoneAlarm != nil }, set: { _ in })) {
-            Button("Stop") {
+            Button(model.ringingPhoneAlarm?.ringsAt == nil ? "Stop" : "I'm Up") {
                 if #available(iOS 26.0, *), let id = model.ringingPhoneAlarm?.id { PhoneAlarmScheduler.shared.stop(id) }
             }
         } message: {
-            Text("iPhone backup alarm")
+            if let at = model.ringingPhoneAlarm?.ringsAt {
+                Text("Your watch alarm went off. This iPhone rings at \(at) unless you're up.")
+            } else {
+                Text("iPhone backup alarm")
+            }
         }
         .animation(.snappy, value: model.busy)
         .animation(.snappy, value: model.toast)
